@@ -20672,7 +20672,8 @@ function cocDocxBuild(ctx){
         {cells:[titleCell("C1.3a Resubmission after Major Revisions \u2014 round "+(rs.round||2),
           rs.mode==="ask"?"Assessment route not chosen yet \u2014 the Panel Chair decides whether to determine the outcome on behalf of the panel or to send the revised proposal to every panel member."
           :rs.mode==="chair"?(m.by?"Re-assessed by "+(m.by.code?m.by.code+" ":"")+(m.by.name||"a panel member")+" at the Panel Chair’s request; reviewed, signed and approved by the Panel Chair on behalf of the panel."
-            :"Re-assessed by the Panel Chair on behalf of the panel."):rs.proceed?"Sent to every panel member. Not every member re-assessed it, so the Panel Chair determined the outcome from the re-assessments received; those marks are in C1.3 above."
+            :"Re-assessed by the Panel Chair on behalf of the panel."):rs.proceed?(ag.n?"Sent to every panel member. Not every member re-assessed it, so the outcome was determined from the re-assessments received"+(rs.proceed.who==="office"?" (recorded by the MRes office on the Panel Chair\u2019s behalf)":" by the Panel Chair")+"; those marks are in C1.3 above."
+              :"Sent to every panel member. No member re-assessed it, so the final mark and outcome in C1.6 are the Panel Chair\u2019s determination"+(rs.proceed.who==="office"?", recorded by the MRes office on the Chair\u2019s behalf.":"."))
             :"Re-assessed by every panel member; their updated marks are in C1.3 above.",{span:2})]},
         {cells:[L("Previous outcome"),V((pv.outcome||"MRR")+(pv.final!=null&&pv.final!==""?" \u00B7 final mark "+cocFmt(cocNum(pv.final))+"/20":"")+(pv.approvedAt?" \u00B7 approved "+cocDay(pv.approvedAt):""))]},
         {cells:[L("Re-assessment opened"),V(cocDay(rs.at)+(rs.by?" by "+rs.by:""))]}];
@@ -22222,7 +22223,17 @@ function cocReportEditor(host,o){
           el("li",{},"The conflict of interest recorded for each candidate is accurate, and any declared interest was managed as recorded."))));
       const ready=!notIn.length&&!perCand.length&&cands.length>0;
       const chairCd=coded.find(x=>x.isChair);
-      const btn=el("button",{class:"btn",disabled:ready?null:"disabled",onclick:async()=>{
+      /* The office approving on the Chair's behalf while members still owe a
+         re-assessment of a revised proposal: allowed when that is all that is
+         holding the report up. Those candidates are then decided with the
+         re-assessments received (rs.proceed, set by the office), exactly as
+         if "Decide with the re-assessments received" had been chosen. */
+      const waitIds=role==="admin"?cands.filter(s0=>cocRsWaiting(rep,s0.id)).map(s0=>s0.id):[];
+      const isWaitItem=m=>/^resubmission re-assessments still to come/.test(m);
+      const blockIfGo=waitIds.length?notIn.filter(cd=>{ const md=marks[cd.key]; return !md||md.submitted||!cocRsOnly(md,rep); }):[];
+      const missIfGo=waitIds.length?perCand.map(x=>({s:x.s,miss:x.miss.filter(m=>!isWaitItem(m))})).filter(x=>x.miss.length):[];
+      const readyIfGo=!ready&&waitIds.length>0&&!blockIfGo.length&&!missIfGo.length&&cands.length>0;
+      async function approve(pre){
         await save.flush();
         const sig=await cocSignDialog({title:role==="admin"?"Approve on the Chair's behalf":"Approve and sign the report",
           name:role==="admin"?(chairCd?.m.name||""):(S.userName||chairCd?.m.name||""),
@@ -22231,6 +22242,7 @@ function cocReportEditor(host,o){
           declaration:"As Panel Chair, I confirm that I have completed this report and verified all marks, comments and determinations with the panel members, that each candidate was assessed by three panel members, and that the conflict of interest recorded for each candidate is accurate.",
           saveLabel:"Sign & approve"});
         if(!sig) return;
+        const preHist=pre?pre():[];
         // freeze the defaults so the stored report says exactly what was approved
         cands.forEach(s=>{ const cv=cocCand(rep,g,s,marks,sem), rw=candOf(s.id);
           rw.present=cv._absent?"N":"Y"; rw.mode=cv._mode; rw.time=cv._time; rw.title=cv._title;
@@ -22238,18 +22250,49 @@ function cocReportEditor(host,o){
           const fAuto=cocNum(rw.det.finalMark)==null||!!rw.det.finalAuto, oAuto=!rw.det.outcome||!!rw.det.outcomeAuto;
           rw.det.finalAuto=fAuto; rw.det.outcomeAuto=oAuto;
           rw.det.finalMark=cv._final; rw.det.outcome=cv._outcome; if(cv._dueBy&&(cv._outcome==="CMR"||cv._outcome==="MRR")) rw.det.dueBy=cv._dueBy; });
+        const repH={...rep,history:preHist.reduce((h,t)=>cocHist({history:h},t),rep.history||[])};
         const patch={partA:rep.partA,cand:rep.cand,status:"approved",approvedAt:Date.now(),chairSign:{...sig,by:S.uid||""},snap:cocSnapOf(g0),
-          history:cocHist(rep,role==="admin"?"approved by the office on the Chair's behalf":"approved and signed by the Chair"),updatedAt:Date.now()};
+          history:cocHist(repH,role==="admin"?"approved by the office on the Chair's behalf":"approved and signed by the Chair"),updatedAt:Date.now()};
         try{ await DB.set("cocReports",g.id,patch); }catch(e){ toast(e?.message||"Could not approve.",true); return; }
         Object.assign(rep,patch);
         toast("Report approved. Download the Word form below.");
         draw();
         setTimeout(()=>host.querySelector(".coc-dl-focus")?.scrollIntoView({behavior:"smooth",block:"center"}),50);
-      }},role==="admin"?"✓ Approve on the Chair's behalf…":"✓ Approve & sign the report");
+      }
+      const btn=el("button",{class:"btn",disabled:ready?null:"disabled",onclick:()=>approve()},role==="admin"?"✓ Approve on the Chair's behalf…":"✓ Approve & sign the report");
+      if(readyIfGo){
+        const lines=waitIds.map(id=>{ const s0=cands.find(x=>x.id===id), ag0=cocAgg(g,marks,id,rep);
+          const got=ag0.rows.filter(r=>r.submitted&&!r.withdrew&&!r.absent), out=ag0.rows.filter(r=>!r.submitted&&!r.withdrew&&!r.absent);
+          return {id,s0,got,out}; });
+        b.append(el("div",{class:"coc-decl",style:"margin-top:12px;border-left:3px solid var(--amber)"},
+          el("strong",{},"Not every member has re-assessed the revised proposal"),
+          ...lines.map(x=>el("div",{class:"muted ui",style:"font-size:13px;margin-top:4px"},
+            (x.s0?.name||"Candidate")+": re-assessed by "+(x.got.map(r=>r.code).join(", ")||"nobody yet")+" \u00B7 not by "+x.out.map(r=>r.code+" "+(r.name||"")).join(", "))),
+          el("div",{style:"font-size:13.5px;margin-top:6px"},"Everything else is complete. If the Chair has confirmed the outcome to you, you can approve on their behalf now: "+(lines.length===1?"this candidate is":"these candidates are")+
+            " decided with the re-assessments received, and the members who didn\u2019t re-assess are recorded as such on the report."),
+          el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"btn amber",type:"button",onclick:()=>{
+            const note=el("textarea",{rows:"2",placeholder:"e.g. The Chair confirmed the outcome by email on "+longDate(ymdOf(new Date()))+"; "+(lines[0].out[0]?.code||"P2")+" did not respond."});
+            modal("Approve on the Chair\u2019s behalf without every re-assessment",
+              el("div",{class:"grid",style:"gap:12px"},
+                ...lines.map(x=>el("p",{class:"muted",style:"margin:0"},(x.s0?.name||"Candidate")+": decided with "+(x.got.length?"the re-assessment"+(x.got.length===1?"":"s")+" from "+x.got.map(r=>r.code+" "+(r.name||"")).join(", "):"no member re-assessment \u2014 the final mark and outcome in C1.6 as entered")+
+                  ". Not re-assessed by "+x.out.map(r=>r.code+" "+(r.name||"")).join(", ")+".")),
+                el("p",{class:"muted",style:"margin:0"},"Check C1.6 for "+(lines.length===1?"this candidate":"each of them")+" first. Next you sign for the Chair, as for any approval on their behalf."),
+                el("div",{},el("label",{},"Reason (optional \u2014 printed on the report)"),note)),
+              async()=>{
+                const nt=cocT(note.value);
+                setTimeout(()=>approve(()=>{
+                  const now=Date.now();
+                  lines.forEach(x=>{ const rs0=candOf(x.id).resub; if(rs0&&!rs0.proceed) rs0.proceed={at:now,who:"office",name:S.userName||"",note:nt,onApprove:true}; });
+                  return lines.map(x=>(x.s0?.name||"Candidate")+"\u2019s revised proposal: decided with the re-assessments received ("+(x.got.map(r=>r.code).join(", ")||"none")+"); not re-assessed by "+x.out.map(r=>r.code).join(", ")+" (set by the office on approval)");
+                }),30);
+                return true;
+              },"Continue to sign\u2026");
+          }},"\u2713 Approve on the Chair\u2019s behalf without them\u2026"))));
+      }
       b.append(el("div",{class:"row",style:"margin-top:14px"},btn,
         el("button",{class:"btn ghost",onclick:async()=>{ await save.flush(); cocDownload(g,sem,students,rep,marks); }},"⤓ Download draft (Word)"),
-        ready?"":el("span",{class:"muted ui",style:"font-size:12.5px"},"Approving opens once every sheet is in and every candidate is complete."+
-          (cands.some(s0=>cocRsWaiting(rep,s0.id))?" Waiting on a re-assessment of a revised proposal? You can decide with the ones received (C1.3a).":""))));
+        ready||readyIfGo?"":el("span",{class:"muted ui",style:"font-size:12.5px"},"Approving opens once every sheet is in and every candidate is complete."+
+          (cands.some(s0=>cocRsWaiting(rep,s0.id))?" Waiting on a re-assessment of a revised proposal? "+(role==="admin"?"Decide with the ones received in C1.3a, or once everything else is complete you can approve without them here.":"You can decide with the ones received (C1.3a)."):""))));
       const mb2=mrrBox(); if(mb2) b.append(mb2);
     }
     c.append(b); c.classList.add("coc-dl-focus","cx-anchor"); c.dataset.anchor="partD"; host.append(c);
@@ -23265,11 +23308,13 @@ function cocResubProceedBox(rs,o){
 function cocResubProceedDialog(rs,o,ag,got,out){
   const {role,st,coded}=o, office=role==="admin";
   const name=st.name||"the candidate", nm=r=>r.code+" "+(r.name||"");
-  if(!got.length){ toast("No re-assessment has come back yet, so there is nothing to decide with. "+(office?"The Chair can determine the outcome on the panel\u2019s behalf instead.":"Use \u201CI\u2019ll determine it instead\u2026\u201D to decide it yourself."),true); return; }
+  if(!got.length&&!office){ toast("No re-assessment has come back yet, so there is nothing to decide with. "+(office?"The Chair can determine the outcome on the panel\u2019s behalf instead.":"Use \u201CI\u2019ll determine it instead\u2026\u201D to decide it yourself."),true); return; }
   const meOut=!office&&out.find(r=>r.cd?.isChair);
   const outCd=out.map(r=>r.cd).filter(cd=>cd&&(office||!cd.isChair));
   const emails=[...new Set(outCd.flatMap(cd=>memberEmails(cd.m)))];
-  const lines=[
+  const lines=!got.length?[
+    "No member has re-assessed it yet. Going ahead without them means the final mark and outcome are the ones entered in C1.6 \u2014 enter the Chair\u2019s decision there (as confirmed to you), then approve on the Chair\u2019s behalf.",
+    out.map(nm).join(", ")+" no longer hold up approval; their marks for the other candidates stay as they signed them. A re-assessment that still arrives before approval is counted."]:[
     "The outcome is decided from the "+(got.length===1?"one re-assessment":got.length+" re-assessments")+" received ("+got.map(nm).join(", ")+"). The mark starts at "+(got.length===1?"that member\u2019s total":"their average")+
       (ag.avg.total!=null?" ("+cocFmt(ag.avg.total)+"/20)":"")+" and the outcome at "+(got.length===1?"their":"their majority")+" recommendation"+(ag.majority?" ("+ag.majority+")":"")+", as usual. "+(office?"The Chair still completes":"You still complete")+" C1.6 and approve"+(office?"s":"")+" the report.",
     out.map(nm).join(", ")+(out.length===1?" hasn\u2019t":" haven\u2019t")+" re-assessed it. "+(out.length===1?"That sheet no longer holds":"Those sheets no longer hold")+" up approval: their marks for the other candidates stay as they signed them, and their marks for "+name+" aren\u2019t counted. If a re-assessment still arrives before the report is approved, it is counted too."];
