@@ -1858,6 +1858,17 @@
   .coc-help .foot{margin:0;padding:0 16px 12px;font-size:12.5px;color:var(--ink-soft)}
   .coc-tip{font-size:12.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.45}
   .coc-sec > .coc-tip:first-of-type{margin:-4px 0 10px}
+  /* Chair's simple view: explanations tucked under "Help" per section,
+     finished cards folded to their header. */
+  .cx-compact .coc-sec:not(.tips-on) .coc-tip.cx-fold{display:none}
+  .cx-info{display:none;margin-left:8px;font:500 11.5px/1 var(--ui,inherit);padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink-soft);cursor:pointer;vertical-align:1px}
+  .cx-info:hover{color:var(--ink);border-color:var(--ink-soft)}
+  .cx-compact .cx-info{display:inline-block}
+  .coc-sec.tips-on .cx-info{background:var(--blue-soft);color:var(--ink)}
+  .card.cx-folded > :not(.cardhead){display:none}
+  .card.cx-folded > .cardhead{border-bottom:none !important}
+  .cx-viewbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-soft);margin:0 0 12px}
+  .cx-viewbar .sw{margin-left:auto}
   table.coc-mywork tr.on td{background:var(--accent-tint)}
   table.coc-mywork tr.on td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
   .coc-outv{font-size:14px;line-height:1.5;color:var(--ink)}
@@ -20883,6 +20894,48 @@ function cocGuide(key,title,steps,opts={}){
   return d;
 }
 const cocTip=t=>el("div",{class:"coc-tip"},t);
+/* An explanation the Chair's simple view tucks away (see cocFoldTips). */
+const cocTipF=t=>el("div",{class:"coc-tip cx-fold"},t);
+/* The Chair's simple view. Each section's introductory explanation (a tip
+   placed straight under its heading, or one made with cocTipF) is hidden
+   behind a small "Help" button on the heading. Warnings — tips with their
+   own colour, or starting with ⚠ — and anything the Chair has to act on
+   stay visible. Which sections are open is kept for the session. */
+const COC_TIPS_OPEN=new Set();
+function cocFoldTips(root){
+  if(!root||!root.querySelectorAll) return;
+  const tips=[...(root.matches?.(".coc-tip")?[root]:[]),...root.querySelectorAll(".coc-tip")];
+  tips.forEach(t=>{
+    if(t.dataset.fold) return; t.dataset.fold="1";
+    const sec=t.closest(".coc-sec"); if(!sec) return;
+    const direct=t.parentElement===sec;
+    const warn=t.hasAttribute("style")||/^\s*\u26A0/.test(t.textContent||"");
+    const h=sec.querySelector(":scope > h4");
+    /* No heading to put the Help button on: leave it showing. */
+    if(warn||!h||!(direct||t.classList.contains("cx-fold"))){ t.classList.remove("cx-fold"); return; }
+    t.classList.add("cx-fold");
+    if(h.querySelector(":scope > .cx-info")) return;
+    const key=(sec.closest("[data-sid]")?.dataset.sid||"")+"|"+(h.firstChild?.textContent||"").trim();
+    const btn=el("button",{type:"button",class:"cx-info",title:"Show or hide the explanation for this section"});
+    const paint=()=>{ const on=COC_TIPS_OPEN.has(key); sec.classList.toggle("tips-on",on); btn.textContent=on?"\u24D8 Hide help":"\u24D8 Help"; btn.setAttribute("aria-expanded",String(on)); };
+    btn.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); COC_TIPS_OPEN.has(key)?COC_TIPS_OPEN.delete(key):COC_TIPS_OPEN.add(key); paint(); });
+    h.append(btn); paint();
+  });
+}
+/* Fold a card to its header line, with a Show / Hide button. c._unfold()
+   opens it (used when "Go to" jumps there). Remembered for the session. */
+function cocFoldCard(c,key,openDefault){
+  S.cocFold=S.cocFold||{};
+  let open=S.cocFold[key]!==undefined?S.cocFold[key]:openDefault;
+  const head=c.querySelector(".cardhead"); if(!head) return c;
+  const btn=el("button",{type:"button",class:"btn xs ghost cx-foldbtn"});
+  const paint=()=>{ c.classList.toggle("cx-folded",!open); btn.textContent=open?"Hide \u25B4":"Show \u25BE"; btn.setAttribute("aria-expanded",String(open)); };
+  btn.addEventListener("click",()=>{ open=!open; S.cocFold[key]=open; paint(); });
+  head.append(btn);
+  c._unfold=()=>{ if(!open){ open=true; S.cocFold[key]=true; paint(); } };
+  paint();
+  return c;
+}
 
 /* ---- small form controls bound to a model ------------------------------ */
 function cocYN(cur,onPick,opts={}){
@@ -21509,6 +21562,17 @@ function cocReportEditor(host,o){
   let behalfMode="behalf"; // or "office": amending a signed sheet
 
   async function refreshMarks(){ marks=await cocGetMarks(g); }
+  /* The Chair's simple view (on unless they switch it off; remembered on
+     this browser). The office always sees everything. */
+  const simpleKey="sh-coc-simple";
+  const simpleOn=()=>{ if(role!=="chair") return false; try{ return window.localStorage.getItem(simpleKey)!=="0"; }catch(e){ return true; } };
+  const fold=simpleOn;
+  host.classList.toggle("cx-compact",simpleOn());
+  if(role==="chair"){
+    const mo=new MutationObserver(list=>{ if(!host.isConnected){ mo.disconnect(); return; }
+      list.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1) cocFoldTips(n); })); });
+    mo.observe(host,{childList:true,subtree:true});
+  }
   /* Members submit from their own computers, so a report left open would
      keep showing them as "not in". Look again when this tab comes back to
      the front and every minute while it is open — but never while the
@@ -21553,7 +21617,12 @@ function cocReportEditor(host,o){
       ["Confirm the determination (C1.6).","The final mark starts at the panel average and the outcome at the panel majority. Change either if the panel agreed otherwise; a reason is required if the mark differs from the average."],
       ["Approve & sign at the bottom (Part D).","The button unlocks when every candidate shows \u201CReady\u201D. One signature covers every candidate's C1.6 verification and the D1 declaration, and locks the report."],
       ["Download the Word form and send it to the Research Office.","\u201C\u2913 Download the Word form\u201D gives the CIHE form, fully completed and signed. \u201C\u2709 Email the Research Office\u201D opens an email ready to go \u2014 attach the downloaded form."]],
-      {sub:pd.date?"\u00B7 report due "+prettyDate(pd.date):"",foot:"Everything saves as you type. Before approving you can also download a draft Word form to check it."}));
+      {open:false,sub:pd.date?"\u00B7 report due "+prettyDate(pd.date):"",foot:"Everything saves as you type. Before approving you can also download a draft Word form to check it."}));
+    if(role==="chair"&&!locked()) host.append(el("div",{class:"cx-viewbar ui"},
+      el("span",{},simpleOn()?"Simple view: explanations are under \u201C\u24D8 Help\u201D on each section, and finished parts are folded \u2014 click to open them.":"Showing every explanation."),
+      el("button",{type:"button",class:"btn xs ghost sw",onclick:()=>{ const on=!simpleOn(); try{ window.localStorage.setItem(simpleKey,on?"1":"0"); }catch(e){}
+        host.classList.toggle("cx-compact",on); S.cocFold={}; const y=window.scrollY; draw(); window.scrollTo(0,y); }},
+        simpleOn()?"Show all explanations":"Switch to the simple view")));
     if(role==="admin") host.append(cocGuide("adminReport","Working on a report as the MRes office",[
       ["You can edit everything here.","The same screen the Chair uses, plus the Research Office section (D2) at the bottom. Edits save as you type."],
       ["Missing sheets.","Use \u201C\u2709 Remind\u201D, or \u201C\u270E Enter for them\u201D to type in marks an assessor sent you; \u201CUnlock\u201D reopens a submitted sheet so its member can correct it."],
@@ -21605,6 +21674,7 @@ function cocReportEditor(host,o){
     }
   }
   function goStep(k){
+    host.querySelector('[data-anchor="'+k+'"]')?._unfold?.();
     if(k==="cands"){ const s0=cands.find(s=>cocChairMissing(cocCand(rep,g,s,marks,sem)).length)||cands[0]; if(s0) openCandAt(s0.id); return; }
     cocGoTo(host.querySelector('[data-anchor="'+k+'"]'));
   }
@@ -21688,6 +21758,8 @@ function cocReportEditor(host,o){
     const c=cardShell("Panel members' mark sheets",el("span",{class:"row ui",style:"gap:8px;font-size:13px;color:var(--ink-soft)"},
       cocProgBar(nSub,coded.length,nSub<coded.length),nSub+" of "+coded.length+" submitted"),"info");
     c.classList.add("cx-anchor"); c.dataset.anchor="members";
+    /* Simple view: folded once every sheet is in — the header still shows how many. */
+    if(fold()) cocFoldCard(c,g.id+":members",coded.some(cd=>cocSheetPending(marks[cd.key],rep))&&!locked());
     const t=el("table",{});
     t.append(el("thead",{},el("tr",{},...["Code","Member","Mark sheet","Signed",""].map(h=>el("th",{},h)))));
     const tb=el("tbody",{});
@@ -21787,6 +21859,8 @@ function cocReportEditor(host,o){
     const R=ro();
     const c=cardShell("Part A — Panel details",el("span",{class:"muted ui"},"Filled in from the panel record"),"main");
     c.classList.add("cx-anchor"); c.dataset.anchor="partA";
+    /* Simple view: filled in from the panel record, so folded unless something is missing. */
+    if(fold()) cocFoldCard(c,g.id+":partA",!(cocT(A.coordinator)||cocT(sem?.cocCoordinator))&&!locked());
     const sch=el("select",{...(R?{disabled:"disabled"}:{})});
     const defSchool=cocDefaultSchool(g,students);
     [...new Set([...COC_SCHOOLS,defSchool].filter(Boolean))].forEach(x=>sch.append(el("option",{value:x,...((cocT(A.school)||defSchool)===x?{selected:"selected"}:{})},x)));
@@ -21976,8 +22050,14 @@ function cocReportEditor(host,o){
         el("span",{class:"pill blue"},"Round "+(rs.round||2)),
         el("span",{class:"muted ui",style:"font-size:13px"},"Previous outcome "+(pv.outcome||"MRR")+(pv.final!==""&&pv.final!=null?" \u00B7 final mark "+cocFmt(cocNum(pv.final))+"/20":"")+
           (pv.approvedAt?" \u00B7 approved "+cocDay(pv.approvedAt):"")+" \u00B7 reopened "+cocDay(rs.at)+(rs.by?" by "+rs.by:""))));
-      if(cocT(rs.note)) rb.append(el("div",{class:"coc-quote"},el("strong",{},"From the MRes office: "),rs.note));
-      if(cocT(pv.conditions)) rb.append(el("div",{class:"coc-quote"},el("strong",{},"The revisions that were required: "),pv.conditions));
+      { const bg=[];
+        if(cocT(rs.note)) bg.push(el("div",{class:"coc-quote"},el("strong",{},"From the MRes office: "),rs.note));
+        if(cocT(pv.conditions)) bg.push(el("div",{class:"coc-quote"},el("strong",{},"The revisions that were required: "),pv.conditions));
+        /* Simple view: background reading, one click away. */
+        if(bg.length&&fold()) rb.append(el("details",{class:"coc-guide",style:"margin:0 0 10px"},
+          el("summary",{},"Background \u2014 "+[cocT(rs.note)?"note from the MRes office":"",cocT(pv.conditions)?"the revisions that were required":""].filter(Boolean).join(" and ")),
+          el("div",{},...bg)));
+        else bg.forEach(n=>rb.append(n)); }
       { /* The revised proposal itself: open it, or add / change the link. */
         const lrow=el("div",{class:"row",style:"gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"});
         const paintL=(editing)=>{
@@ -22006,11 +22086,11 @@ function cocReportEditor(host,o){
           try{ await refreshMarks(); }catch(e){} },
         after:()=>draw()}));
       if(rs.mode==="ask"){
-        rb.append(cocTip("Once you choose, this section shows either your marks on the revised proposal (you can also delegate the re-assessment to a member) or the members’ updated marks. The outcome is normally C or NC; if the candidate is confirmed, the mark is capped at 10/20."));
+        rb.append(cocTipF("Once you choose, this section shows either your marks on the revised proposal (you can also delegate the re-assessment to a member) or the members’ updated marks. The outcome is normally C or NC; if the candidate is confirmed, the mark is capped at 10/20."));
       }else if(rs.mode==="chair"){
         rb.append(cocDelegateBox(rs,{R,coded,marks,st,g,save,redraw,refresh:async()=>{ await refreshMarks(); redraw(); }}));
         if(rs.marks.by) rb.append(el("div",{class:"muted ui",style:"font-size:12.5px;margin:0 0 6px"},"Re-assessed by "+(rs.marks.by.code?rs.marks.by.code+" ":"")+(rs.marks.by.name||"a panel member")+" on your behalf (sent "+cocDT(rs.marks.by.at)+"). You can still adjust anything below before you sign."));
-        rb.append(cocTip("Mark the revised proposal on behalf of the panel"+(cocDelOf(rs)?" — or bring in the delegated member’s re-assessment above":"")+". These marks, not the original seminar marks above, are the basis for the final mark in C1.6. If you confirm the candidate, the mark is capped at 10/20."));
+        rb.append(cocTipF("Mark the revised proposal on behalf of the panel"+(cocDelOf(rs)?" — or bring in the delegated member’s re-assessment above":"")+". These marks, not the original seminar marks above, are the basis for the final mark in C1.6. If you confirm the candidate, the mark is capped at 10/20."));
         const tot=el("div",{class:"coc-total"});
         const paintT=()=>{ const t=[rs.marks.rq,rs.marks.fe,rs.marks.pr].map(cocNum); const v=t.every(x=>x!=null)?t.reduce((a,b)=>a+b,0):null;
           tot.replaceChildren(el("div",{class:"v"},v==null?"\u2014":cocFmt(v),el("small",{}," / 20")),el("div",{class:"l"},v==null?"Total":cocBand(v))); };
@@ -22029,7 +22109,7 @@ function cocReportEditor(host,o){
           el("div",{style:"margin-top:10px"},el("label",{},"Comments on the revised proposal (how the required revisions were addressed)"),
             cocArea(rs.marks.comments,v=>{ rs.marks.comments=v; save(); },{ro:R,rows:3})));
       }else{
-        rb.append(cocTip((rs.proceed?"The revised proposal went to every member, and the outcome is being decided with the re-assessments received. The C1.3 table above counts only those"
+        rb.append(cocTipF((rs.proceed?"The revised proposal went to every member, and the outcome is being decided with the re-assessments received. The C1.3 table above counts only those"
           :"Every member, the Chair included, is re-marking this candidate: their sheets were returned to them. The C1.3 table above shows their updated marks once they submit again")+
           (pv.agg!==""&&pv.agg!=null?"; the original seminar panel average was "+cocFmt(cocNum(pv.agg))+"/20":"")+". You then finalise the outcome in C1.6 from their recommendations \u2014 normally C or NC. If you confirm the candidate, the mark is capped at 10/20."+
           (rs.proceed?"":" If a member doesn\u2019t respond, you don\u2019t have to wait: decide with the re-assessments you have, or determine the outcome yourself (above).")));
@@ -23272,7 +23352,7 @@ function cocResubProceedBox(rs,o){
       out.length?el("span",{}," \u00B7 not re-assessed: "+out.map(nm).join(", ")):"",
       el("span",{class:"muted"}," \u00B7 "+(pr.who==="office"?"chosen by the MRes office":"chosen by the Chair")+(pr.name?" ("+pr.name+")":"")+(pr.at?" on "+cocDay(pr.at):""))));
     if(cocT(pr.note)) wrap.append(el("div",{class:"muted",style:"margin-top:4px"},"Reason: "+pr.note));
-    wrap.append(el("div",{class:"muted ui",style:"font-size:12.5px;margin-top:4px"},
+    wrap.append(cocTipF(
       "Members who didn\u2019t re-assess no longer hold up approval, and their marks for this candidate aren\u2019t counted. A re-assessment that still arrives before the report is approved is counted too."));
     if(!R) wrap.append(el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"btn xs ghost",type:"button",onclick:async()=>{
       if(!window.confirm("Wait for every member\u2019s re-assessment again? The report can\u2019t be approved until "+(out.length?out.map(nm).join(", ")+(out.length===1?" sends theirs":" send theirs"):"everyone has re-assessed it")+"."+
@@ -23299,9 +23379,9 @@ function cocResubProceedBox(rs,o){
     (o.role==="admin"?"Ask them to press \u201CSign & submit\u201D, or use \u201C\u270E Enter for them\u201D in the members\u2019 table if they confirm by email."
       :"Ask them to open \u201CCoC assessment\u201D and press \u201CSign & submit\u201D (no changes needed if the marks are right).")));
   if(R) return wrap;
-  wrap.append(el("div",{class:"muted ui",style:"font-size:12.5px;margin:4px 0 8px"},
+  wrap.append(cocTipF(
     "If a member doesn\u2019t respond, you don\u2019t have to wait: "+(office?"the Chair can":"you can")+" decide with the re-assessments already received, or determine the outcome "+(office?"on the panel\u2019s behalf":"yourself")+" (above)."));
-  wrap.append(el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},
+  wrap.append(el("div",{class:"row",style:"gap:8px;flex-wrap:wrap;margin-top:8px"},
     el("button",{class:"btn sm",type:"button",onclick:()=>cocResubProceedDialog(rs,o,ag,got,out)},"\u2713 Decide with the re-assessments received\u2026")));
   return wrap;
 }
