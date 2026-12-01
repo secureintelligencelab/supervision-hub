@@ -24848,6 +24848,9 @@ async function viewCocSummary(v){
       const ok=await cpsCopyHtml(cocSummaryHtml(M,{next:true}),cocSummaryText(M));
       toast(ok?"Table copied — paste it into an email.":"Couldn't copy here; download the Word file instead.",!ok); }},"⧉ Copy table for an email"),
     el("button",{class:"btn ghost",disabled:M.rows.length?null:"disabled",onclick:()=>cpsEmailAll(M,sem)},"✉ Email the summary to these panel members"),
+    el("button",{class:"btn ghost",disabled:M.rows.length?null:"disabled",title:"Excel file: each student\u2019s ID, final mark and outcome, grouped by principal supervisor",
+      onclick:()=>{ if(cocErr){ toast("Marks and outcomes couldn\u2019t be loaded, so the file would be empty. Reload the page and try again.",true); return; }
+        cpsDownloadBySupervisor(M,reps,allMarks,students,sem,areaArg); }},"⤓ Download marks & outcomes (by supervisor)"),
     el("span",{style:"flex:1"}),
     el("button",{class:"btn ghost",onclick:()=>window.print()},"⎙ Print")));
   v.append(el("p",{class:"muted ui cps-noprint",style:"margin:0 0 14px;font-size:12.5px"},
@@ -24902,6 +24905,76 @@ async function viewCocSummary(v){
   M.sections.forEach(sec=>v.append(cpsSection(sec,M,sem,redraw)));
 }
 
+/* ---- Students by principal supervisor (Excel) ----
+   Every student on the panels shown on the Panel summary (so it follows
+   the discipline and "released" filters), with their ID, final mark and
+   outcome, grouped under their principal supervisor. Tab 1 groups them
+   with a heading row per supervisor; tab 2 is the same list one row per
+   student, ready to filter or sort. Marks and outcomes come from the CoC
+   reports exactly as the Outcomes & marks screen shows them: anything
+   not yet approved by the Chair is labelled provisional. */
+function cpsSupRows(M,reps,allMarks,students,sem){
+  const bundles=cocPanelRows(M.rows.map(r=>r.g),reps||[],allMarks||[],students,sem);
+  /* A student on two panels (a later presentation) keeps the most recent. */
+  const best=new Map();
+  bundles.forEach(b=>b.rows.forEach(r=>{
+    const at=r.rep?Math.max(r.rep.approvedAt||0,r.rep.updatedAt||0):0;
+    const score=(r.c&&!r.c._absent?2:r.c?1:0);
+    const cur=best.get(r.st.id);
+    if(!cur||score>cur.score||(score===cur.score&&at>cur.at)) best.set(r.st.id,{r,score,at});
+  }));
+  const n1=v=>v==null||v===""?"":Math.round(cocNum(v)*10)/10;
+  return [...best.values()].map(({r})=>{
+    const st=r.st, c=r.c, rep=r.rep;
+    const sup=cocT(st.principalName)||supName(st.principalUid)||"";
+    let code="", label="", mark="", status="";
+    if(!rep||!c){ status="Not assessed yet"; label="\u2014"; }
+    else if(c._absent){ code="DEF"; label="Deferred \u2014 did not present"; status=r.approved?"Final \u2014 approved by the Chair":"Provisional \u2014 report not approved yet"; }
+    else{
+      const rs=c._resub, pv=rs?.prev||{};
+      if(!c._outcome&&rs&&!r.approved){
+        /* Reopened for a revised proposal: still on the last approved result. */
+        code=pv.outcome||"MRR"; label=(cocOutcome(code)?.label||code)+" (revised proposal being re-assessed)"; mark=n1(pv.final);
+        status="Revised proposal being re-assessed (round "+(rs.round||2)+")";
+      }else{
+        const o=cocOutcome(c._outcome); code=o?.c||c._outcome||""; label=o?.label||(code?code:"Not decided yet"); mark=n1(c._final);
+        status=r.approved?(rep.status==="received"?"Final \u2014 received by the office":"Final \u2014 approved by the Chair")
+          :rs?"Provisional \u2014 revised proposal being re-assessed":"Provisional \u2014 report not approved yet";
+        if(c._capOn&&code) label+=" (after resubmission \u2014 mark capped at 10/20)";
+      }
+    }
+    return {sup,sid:st.sid||"",name:st.name||"",mark,code,label,panel:r.g.label||"",status};
+  }).sort((a,b)=>(!a.sup)-(!b.sup)||cpsNat(a.sup,b.sup)||cpsNat(a.name,b.name));
+}
+function cpsDownloadBySupervisor(M,reps,allMarks,students,sem,area){
+  const rows=cpsSupRows(M,reps,allMarks,students,sem);
+  if(!rows.length){ toast("No students on the panels shown.",true); return; }
+  const scope=area==null?"":(M.sections.find(x=>x.area===area)?.name||area||"");
+  const sub=(sem?.label||"")+(scope?"  \u00B7  "+scope:"")+"  \u00B7  exported "+todayLabel()+"  \u00B7  "+cpsPl(rows.length,"student");
+  const head=["Principal supervisor","Student ID","Student name","Final mark /20","Outcome code","Final outcome","Panel","Status"];
+  const widths=[26,13,26,11,10,46,22,38];
+  const line=x=>[x.sup||"(No principal supervisor)",x.sid,x.name,x.mark,x.code,x.label,x.panel,x.status];
+  const title=t=>({cells:[t].concat(Array(head.length-1).fill("")),s:4,h:22});
+  /* Tab 1: a heading row per supervisor, then their students. */
+  const grouped=[title("CoC outcomes by principal supervisor"),{cells:[sub]},{cells:[]}];
+  const bySup=new Map(); rows.forEach(x=>{ const k=x.sup||""; if(!bySup.has(k)) bySup.set(k,[]); bySup.get(k).push(x); });
+  bySup.forEach((list,k)=>{
+    const tally={}; list.forEach(x=>{ if(x.code) tally[x.code]=(tally[x.code]||0)+1; });
+    const counts=Object.entries(tally).map(([c,n])=>c+" "+n).join(" \u00B7 ");
+    grouped.push({cells:[(k||"(No principal supervisor)")+"  \u2014  "+cpsPl(list.length,"student")+(counts?"  ("+counts+")":"")].concat(Array(head.length-1).fill("")),s:3,h:20});
+    grouped.push({cells:head,s:1,h:30});
+    list.forEach(x=>grouped.push({cells:line(x),s:2}));
+    grouped.push({cells:[]});
+  });
+  /* Tab 2: one row per student, with a filter. */
+  const flat=[title("CoC outcomes \u2014 all students"),{cells:[sub]},{cells:head,s:1,h:30},...rows.map(x=>({cells:line(x),s:2}))];
+  const sheets=[
+    {name:"By supervisor",widths,rows:grouped},
+    {name:"All students",widths,freezeAt:3,filter:"A3:"+colLetter(head.length-1)+(rows.length+3),rows:flat}];
+  saveBlob(xlsxBlob(sheets),("CoC_outcomes_by_supervisor_"+(sem?.label||"")+(scope?"_"+scope:"")).replace(/[^\w\-]+/g,"_").replace(/_+/g,"_")+".xlsx");
+  const prov=rows.filter(x=>/^Provisional|being re-assessed|Not assessed/.test(x.status)).length;
+  toast("Excel file downloaded"+(prov?" \u2014 "+cpsPl(prov,"student")+" not final yet (see the Status column).":"."));
+}
 function cpsInfoLine(M,rows){
   const lk=(t,u)=>u?el("a",{href:u,target:"_blank",rel:"noopener"},t):el("span",{},t);
   const wi=cpsWordInfo(rows);
