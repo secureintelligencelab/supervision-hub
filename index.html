@@ -20051,6 +20051,30 @@ function cocSheetIn(md,rep,sid){
   const only=cocRsOnly(md,rep);
   return !!only&&!only.includes(sid);
 }
+/* ---- Major Revisions: not every member re-assesses ----
+   When the revised proposal went to every member, the Chair (or the
+   office) may stop waiting and decide from the re-assessments already
+   received (resub.proceed). A candidate is then no longer waiting on the
+   members, and nor is one the Chair now determines on the panel's behalf.
+     cocRsWaiting     this candidate still waits for members' re-marks.
+     cocSheetPending  this sheet holds up approval: not signed, and not
+                      merely open for re-assessments nobody waits on any
+                      more. A member who didn't respond keeps their marks
+                      for the other candidates as they signed them; their
+                      marks for this candidate are not counted. They can
+                      still submit until the report is approved, and a
+                      late re-assessment then counts like any other.
+     cocPrevSig       the signature a returned sheet had before it was
+                      returned (kept on returnNote.prev), for the Word form. */
+const cocRsWaiting=(rep,id)=>cocRsActive(rep,id)&&rep.cand[id].resub.mode==="panel"&&!rep.cand[id].resub.proceed;
+function cocSheetPending(md,rep){
+  if(!md) return true;
+  if(md.submitted) return false;
+  const only=cocRsOnly(md,rep);
+  if(!only) return true;
+  return only.some(id=>cocRsWaiting(rep,id));
+}
+const cocPrevSig=md=>md?.submitted?{sign:md.sign||null,submittedAt:md.submittedAt||0,onBehalf:md.onBehalf||null}:(md?.returnNote?.prev||null);
 /* An MRR candidate whose revised proposal the office can send to the panel:
    the report is approved, or already reopened to re-assess someone else. */
 const cocCanResub=(rep,cv,id)=>!!rep&&!!cv&&!cv._absent&&cv._outcome==="MRR"&&!cocRsActive(rep,id)&&(cocRepLocked(rep)||cocRsReopened(rep));
@@ -20068,7 +20092,9 @@ function cocAgg(g,marks,sid,rep){
     return {code:cd.code,cd,name:cd.m.name||"",c,md,withdrew,absent,
       submitted:rep===undefined?!!md?.submitted:cocSheetIn(md,rep,sid),
       signed:!!md?.submitted,
-      remark:!md?.submitted&&(cocRsOnly(md,rep)||[]).includes(sid),
+      remark:!md?.submitted&&(cocRsOnly(md,rep)||[]).includes(sid)&&cocRsWaiting(rep,sid),
+      /* Didn't re-assess, and the Chair went ahead without them. */
+      skipped:!md?.submitted&&(cocRsOnly(md,rep)||[]).includes(sid)&&!cocRsWaiting(rep,sid),
       rq:withdrew||absent?null:cocNum(c.rq),fe:withdrew||absent?null:cocNum(c.fe),pr:withdrew||absent?null:cocNum(c.pr),
       total:cocTotal(c),rec:withdrew||absent?"":(c.rec||"")};
   });
@@ -20172,6 +20198,10 @@ function cocChairMissing(c){
   if(c._resubExc&&!cocT(c.det.resubExcReason)) out.push("reason for the exceptional outcome after the resubmission (normally C or NC)");
   if(c._resub&&c._resub.mode==="chair"&&c._base==null) out.push("resubmission marks (the Chair, on behalf of the panel)");
   if(c._resub&&c._resub.mode==="chair"&&!cocT(c._resub.marks?.comments)) out.push("resubmission comments");
+  if(c._resub&&c._resub.mode==="panel"&&!c._resub.proceed){
+    const w=c._agg.rows.filter(r=>r.remark);
+    if(w.length) out.push("resubmission re-assessments still to come from "+w.map(r=>r.code).join(", ")+" — or decide with those received (C1.3a)");
+  }
   if(c._agg.absentBy.length) out.push("a member recorded this candidate as absent \u2014 they need to withdraw and mark their sheet, or the office can unlock it");
   if(!c._mode) out.push("seminar mode");
   if(!c.priAtt) out.push("principal supervisor attendance");
@@ -20629,9 +20659,9 @@ function cocDocxBuild(ctx){
       {cells:[titleCell("C1.3 Panel marks","Recorded by each panel member in the Supervision Hub. Domains and mark bands are defined in Part B.",{span:7})]},
       {header:true,cells:[hd("Code"),hd("Panel member name"),hd("Research quality /10"),hd("Feasibility /5"),hd("Presentation /5"),hd("Total /20"),hd("Recommended outcome code (refer to B3)")]},
       ...ag.rows.map((rw,i)=>({cells:[V(rw.code),V(rw.name+(rw.md?.onBehalf?"\n(entered by the Chair on their behalf)":"")+(rw.md?.officeAmended?"\n(amended by the MRes office, "+cocDay(rw.md.officeAmended.at)+")":""),{run:{sz:17}}),
-        ...(rw.withdrew||rw.absent?[{c:p(r(rw.absent?"Recorded the candidate as absent":"Withdrew — conflict of interest",{i:true,sz:16})),span:4}]
+        ...(rw.withdrew||rw.absent||rw.skipped?[{c:p(r(rw.absent?"Recorded the candidate as absent":rw.skipped?"Did not re-assess the revised proposal \u2014 not counted":"Withdrew — conflict of interest",{i:true,sz:16})),span:4}]
           :[V(cocFmt(rw.rq)),V(cocFmt(rw.fe)),V(cocFmt(rw.pr)),V(cocFmt(rw.total),{run:{b:true}})]),
-        V(rw.rec?(cocOutcome(rw.rec)?.c||rw.rec):"")].map(cl=>({...cl,fill:i%2?COC_ALT:undefined}))})),
+        V(rw.rec&&!rw.skipped?(cocOutcome(rw.rec)?.c||rw.rec):"")].map(cl=>({...cl,fill:i%2?COC_ALT:undefined}))})),
       {cells:[L("Panel average (total ÷ "+(ag.n||3)+")",{span:2}),V(cocFmt(ag.avg.rq)),V(cocFmt(ag.avg.fe)),V(cocFmt(ag.avg.pr)),V(cocFmt(ag.avg.total),{run:{b:true}}),
         V(ag.majority?"Majority: "+ag.majority:c._outcomeWhy==="split"?"No majority \u2014 see C1.6":"")]}]);
     body+=note("Round the panel average to one decimal place. The Chair determines the final mark in C1.6 and must record a reason where it differs from this average.");
@@ -20642,11 +20672,20 @@ function cocDocxBuild(ctx){
         {cells:[titleCell("C1.3a Resubmission after Major Revisions \u2014 round "+(rs.round||2),
           rs.mode==="ask"?"Assessment route not chosen yet \u2014 the Panel Chair decides whether to determine the outcome on behalf of the panel or to send the revised proposal to every panel member."
           :rs.mode==="chair"?(m.by?"Re-assessed by "+(m.by.code?m.by.code+" ":"")+(m.by.name||"a panel member")+" at the Panel Chair’s request; reviewed, signed and approved by the Panel Chair on behalf of the panel."
-            :"Re-assessed by the Panel Chair on behalf of the panel."):"Re-assessed by every panel member; their updated marks are in C1.3 above.",{span:2})]},
+            :"Re-assessed by the Panel Chair on behalf of the panel."):rs.proceed?"Sent to every panel member. Not every member re-assessed it, so the Panel Chair determined the outcome from the re-assessments received; those marks are in C1.3 above."
+            :"Re-assessed by every panel member; their updated marks are in C1.3 above.",{span:2})]},
         {cells:[L("Previous outcome"),V((pv.outcome||"MRR")+(pv.final!=null&&pv.final!==""?" \u00B7 final mark "+cocFmt(cocNum(pv.final))+"/20":"")+(pv.approvedAt?" \u00B7 approved "+cocDay(pv.approvedAt):""))]},
         {cells:[L("Re-assessment opened"),V(cocDay(rs.at)+(rs.by?" by "+rs.by:""))]}];
       if(rs.mode!=="ask"&&rs.routeBy) rsRows.push({cells:[L("How the outcome is determined"),V((COC_ROUTE[rs.mode]||"")+" \u2014 "+cocRouteWho(rs).replace(/^C/,"c")+".")]});
       if(cocPropHref(rs.link)) rsRows.push({cells:[L("Revised proposal"),V(cocPropHref(rs.link))]});
+      if(rs.mode==="panel"&&rs.proceed){
+        const got=ag.rows.filter(rw=>rw.submitted&&!rw.withdrew&&!rw.absent), miss=ag.rows.filter(rw=>rw.skipped||rw.remark);
+        rsRows.push({cells:[L("Decided with the re-assessments received"),V(
+          "Received from: "+(got.map(rw=>rw.code+" "+rw.name).join(", ")||"none")+
+          (miss.length?"\nDid not re-assess: "+miss.map(rw=>rw.code+" "+rw.name).join(", "):"")+
+          "\nGone ahead "+cocDay(rs.proceed.at)+(rs.proceed.name?" by "+rs.proceed.name:"")+(rs.proceed.who==="office"?" (MRes office)":" (Panel Chair)")+"."+
+          (cocT(rs.proceed.note)?"\nReason: "+cocT(rs.proceed.note):""))]});
+      }
       if(rs.mode==="chair") rsRows.push(
         {cells:[L("Marks on the revised proposal"),V("Research quality "+cocFmt(cocNum(m.rq))+"/10 \u00B7 Feasibility "+cocFmt(cocNum(m.fe))+"/5 \u00B7 Presentation "+cocFmt(cocNum(m.pr))+"/5 \u00B7 Total "+cocFmt(c._base)+"/20"+(m.rec?" \u00B7 recommends "+m.rec:""))]},
         {cells:[L(m.by?"Comments on the revised proposal ("+(m.by.code||"delegated member")+")":"Chair's comments on the revised proposal"),V(cocT(m.comments),{padV:90})]});
@@ -20695,10 +20734,17 @@ function cocDocxBuild(ctx){
     {cells:[titleCell("Panel members’ confirmation","Each member recorded and signed their own marks, recommendations, conflict of interest declarations and comments in the Supervision Hub.",{span:4})]},
     {header:true,cells:[hd("Code"),hd("Name"),hd("Signature"),hd("Date")]},
     ...coded.map((cd,i)=>{ const md=marks[cd.key]||{};
-      const sg=md.submitted?(md.sign||null):null;
+      /* Returned for a re-assessment they didn't do, and the Chair went
+         ahead without them: their earlier signature still covers the marks
+         that count, so print that, with a note. */
+      const notRe=!md.submitted&&!!cocRsOnly(md,rep)&&!cocSheetPending(md,rep);
+      const pvs=notRe?cocPrevSig(md):null;
+      const sg=md.submitted?(md.sign||null):(pvs?.sign||null);
+      const noteRe=notRe?r((pvs?"":"Signed before the resubmission. ")+"Did not re-sign after the resubmission"+(cocRsOnly(md,rep).length?" (did not re-assess "+cocStNames(cocRsOnly(md,rep),students)+")":"")+".",{i:true,sz:14,color:"595959"}):"";
       return {cells:[V(cd.code),V(cd.m.name||""),
-        {c:p(sg?sigImg(sg,1.4,0.38):(md.submitted&&md.onBehalf?r("Entered by the Chair on the member’s behalf — confirmed "+cocT(md.onBehalf.how||"by email"),{i:true,sz:15}):r(md.submitted?"":"Not submitted",{i:true,sz:16,color:"808080"}))),v:"center"},
-        V(md.submitted?cocDay(md.submittedAt):"")].map(cl=>({...cl,fill:i%2?COC_ALT:undefined}))}; })]);
+        {c:p(sg?sigImg(sg,1.4,0.38):(md.submitted&&md.onBehalf?r("Entered by the Chair on the member’s behalf — confirmed "+cocT(md.onBehalf.how||"by email"),{i:true,sz:15})
+          :notRe&&pvs?.onBehalf?r("Entered by the Chair on the member’s behalf",{i:true,sz:15}):notRe?"":r(md.submitted?"":"Not submitted",{i:true,sz:16,color:"808080"})))+(noteRe?p(noteRe):""),v:"center"},
+        V(md.submitted?cocDay(md.submittedAt):pvs?.submittedAt?cocDay(pvs.submittedAt):"")].map(cl=>({...cl,fill:i%2?COC_ALT:undefined}))}; })]);
   body+=gap(160);
   body+=tbl([W],[
     {cells:[titleCell("D1 Panel Chair declaration")]},
@@ -21490,7 +21536,7 @@ function cocReportEditor(host,o){
       ["You can edit everything here.","The same screen the Chair uses, plus the Research Office section (D2) at the bottom. Edits save as you type."],
       ["Missing sheets.","Use \u201C\u2709 Remind\u201D, or \u201C\u270E Enter for them\u201D to type in marks an assessor sent you; \u201CUnlock\u201D reopens a submitted sheet so its member can correct it."],
       ["Editing after approval.","\u201C\u270E Edit as the office\u201D (Part D) lets you change an approved report directly; \u201C\u270E Amend\u201D on a member's row changes their signed marks. Both are recorded as office amendments on the report and its Word form. \u201CReturn to the Chair\u201D sends it back for the Chair to change and re-sign instead."],
-      ["Major Revisions resubmission.","When the revised proposal arrives, press \u201C\u21BB Re-assess the revised proposal\u2026\u201D (Part D, or on the Outcomes tab). Leave the route to the Chair (they choose in C1.3a whether they determine the outcome on behalf of the panel or send it to every member, themselves included), or set it yourself, and set the window (4 weeks by default). The Chair can still change the route until they approve. The outcome is normally C or NC; if confirmed, the mark is capped at 10/20."],
+      ["Major Revisions resubmission.","When the revised proposal arrives, press \u201C\u21BB Re-assess the revised proposal\u2026\u201D (Part D, or on the Outcomes tab). Leave the route to the Chair (they choose in C1.3a whether they determine the outcome on behalf of the panel or send it to every member, themselves included), or set it yourself, and set the window (4 weeks by default). The Chair can still change the route until they approve. If it went to every member and someone doesn\u2019t respond, the Chair (or you) can decide with the re-assessments received, or the Chair can determine it alone \u2014 a member who didn\u2019t respond then doesn\u2019t hold up approval. The outcome is normally C or NC; if confirmed, the mark is capped at 10/20."],
       ["Approval.","The Chair normally approves. If the Chair has no hub login, use \u201CApprove on the Chair's behalf\u201D once they have confirmed the report to you \u2014 it is recorded in the history."],
       ["After approval.","Download the Word form, complete D2 (date received, checklist, second seminar date if required, notes, your signature) and press \u201CMark as received\u201D. \u201CReturn to the Chair\u201D reopens an approved report for changes."],
       ["Testing.","\u201C\u2691 Fill with test marks\u201D (only while the panel is empty) and \u201C\u21BA Reset report\u2026\u201D are in the bar at the top of the page."]],{open:false}));
@@ -21514,7 +21560,7 @@ function cocReportEditor(host,o){
   const readyCount=()=>cands.filter(s=>!cocChairMissing(cocCand(rep,g,s,marks,sem)).length).length;
   function paintSteps(){
     paintOverview();
-    const sub=coded.filter(cd=>marks[cd.key]?.submitted).length, of=coded.length;
+    const sub=coded.filter(cd=>!cocSheetPending(marks[cd.key],rep)).length, of=coded.length;
     const ready=readyCount(), lk=locked();
     if(stepsBox&&stepsBox.isConnected){
       const coord=cocT(rep.partA?.coordinator)||cocT(sem?.cocCoordinator);
@@ -21586,6 +21632,7 @@ function cocReportEditor(host,o){
           rw.absent?el("span",{class:"nil",title:"Recorded the candidate as absent"},"absent")
           :rw.withdrew?el("span",{class:"nil",title:"Withdrew — conflict of interest"},"withdrew")
           :rw.remark?el("span",{class:"nil",title:"Re-assessing the revised proposal — not signed again yet"},"re-marking")
+          :rw.skipped?el("span",{class:"nil",title:"Didn't re-assess the revised proposal — decided with the re-assessments received, so not counted"},"no re-mark")
           :!rw.submitted?el("span",{class:"nil",title:"Mark sheet not submitted yet"},"not in yet")
           :el("span",{title:rw.signed?"":"As signed — the sheet is open only to re-mark another candidate's revised proposal"},
             el("span",{class:"tot"},cocFmt(rw.total)),rw.rec?el("span",{class:"pill rec oc-"+rw.rec},rw.rec):""))));
@@ -21628,12 +21675,14 @@ function cocReportEditor(host,o){
       const started=md&&Object.keys(md.cand||{}).length;
       const rsOnly=cocRsOnly(md,rep);
       const stp=md?.submitted?el("span",{class:"pill approved"},"Submitted "+cocDay(md.submittedAt))
+        :rsOnly&&!cocSheetPending(md,rep)?el("span",{class:"pill none",title:"Not holding up approval: their marks for the other candidates are kept as signed"+(rsOnly.length?", and their re-assessment of "+cocStNames(rsOnly,cands)+" is no longer needed":"")+". They can still submit until the report is approved."},
+          rsOnly.length?"Didn\u2019t re-assess "+cocStNames(rsOnly,cands)+" \u2014 not needed now":"Not signed again \u2014 not needed now")
         :rsOnly?el("span",{class:"pill pending",title:"Their marks for the other candidates are kept as signed"},rsOnly.length?"Re-marking "+cocStNames(rsOnly,cands):"To sign again (no changes)")
         :started?el("span",{class:"pill pending"},"In progress"):el("span",{class:"pill none"},"Not started");
       /* The Chair's own row: there is nobody to remind but themselves, so it
          takes them to their own mark sheet instead. */
       const mine=role==="chair"&&!!cd.uid&&cd.uid===S.uid;
-      if(!md?.submitted&&!mine) outstanding.push(cd);
+      if(cocSheetPending(md,rep)&&!mine) outstanding.push(cd);
       const acts=el("div",{class:"row",style:"gap:5px"});
       if(!md?.submitted&&mine){
         if(!locked()&&o.onMyMarks) acts.append(el("button",{class:"btn xs",onclick:o.onMyMarks},"✎ Enter my marks"));
@@ -21808,7 +21857,7 @@ function cocReportEditor(host,o){
       const cv=cocCand(rep,g,st,marks,sem);
       const keys=cv._absent?["C1.1","abs"]:["C1.1","C1.2","C1.3",...(cv._resub?["C1.3a"]:[]),"C1.4","C1.5","C1.6"];
       const bySec={}; m.forEach(x=>{ const k=cocMissSec(x); (bySec[k]=bySec[k]||[]).push(x); });
-      const allIn=coded.every(cd=>marks[cd.key]?.submitted);
+      const allIn=coded.every(cd=>!cocSheetPending(marks[cd.key],rep));
       nav.replaceChildren(el("span",{class:"muted",style:"font-size:12px;align-self:center;margin-right:2px"},"Jump to"),...keys.map(k=>{
         const waiting=k==="C1.3"&&!allIn&&!R;
         const todo=!R&&(bySec[k]||waiting);
@@ -21877,11 +21926,11 @@ function cocReportEditor(host,o){
     mt.append(el("thead",{},el("tr",{},...["Code","Member","Research /10","Feasibility /5","Presentation /5","Total /20","Recommends"].map(h=>el("th",{},h)))));
     const mb=el("tbody",{});
     ag.rows.forEach(rw=>mb.append(el("tr",{class:rw.submitted?"":"pend"},
-      el("td",{},rw.code),el("td",{},rw.name,rw.submitted?"":el("div",{class:"muted ui",style:"font-size:12px"},rw.remark?"re-marking the revised proposal":"not submitted yet")),
-      ...(rw.withdrew?[el("td",{colspan:"4",class:"muted"},"Withdrew — conflict of interest")]
+      el("td",{},rw.code),el("td",{},rw.name,rw.submitted?"":el("div",{class:"muted ui",style:"font-size:12px"},rw.remark?"re-marking the revised proposal":rw.skipped?"didn\u2019t re-assess the revised proposal \u2014 not counted":"not submitted yet")),
+      ...(rw.withdrew||rw.skipped?[el("td",{colspan:"4",class:"muted"},rw.skipped?"Not counted \u2014 decided with the re-assessments received":"Withdrew — conflict of interest")]
         :[el("td",{},cocFmt(rw.rq)),el("td",{},cocFmt(rw.fe)),el("td",{},cocFmt(rw.pr)),
           el("td",{},el("strong",{},cocFmt(rw.total)),rw.total!=null?el("span",{class:"cx-mini"},el("i",{style:"width:"+(rw.total/COC_TOTAL*100)+"%"})):"")]),
-      el("td",{},rw.rec?el("span",{class:"pill oc-"+rw.rec},rw.rec):""))));
+      el("td",{},rw.rec&&!rw.skipped?el("span",{class:"pill oc-"+rw.rec},rw.rec):""))));
     mb.append(el("tr",{class:"avg"},el("td",{colspan:"2"},el("strong",{},"Panel average (total ÷ "+(ag.n||"–")+")")),
       el("td",{},cocFmt(ag.avg.rq)),el("td",{},cocFmt(ag.avg.fe)),el("td",{},cocFmt(ag.avg.pr)),
       el("td",{},el("strong",{},cocFmt(ag.avg.total))),el("td",{},ag.majority?"Majority "+ag.majority:c._outcomeWhy==="split"?"No majority":"")));
@@ -21958,10 +22007,12 @@ function cocReportEditor(host,o){
           el("div",{style:"margin-top:10px"},el("label",{},"Comments on the revised proposal (how the required revisions were addressed)"),
             cocArea(rs.marks.comments,v=>{ rs.marks.comments=v; save(); },{ro:R,rows:3})));
       }else{
-        rb.append(cocTip("Every member, the Chair included, is re-marking this candidate: their sheets were returned to them. The C1.3 table above shows their updated marks once they submit again"+
-          (pv.agg!==""&&pv.agg!=null?"; the original seminar panel average was "+cocFmt(cocNum(pv.agg))+"/20":"")+". You then finalise the outcome in C1.6 from their recommendations \u2014 normally C or NC. If you confirm the candidate, the mark is capped at 10/20."));
+        rb.append(cocTip((rs.proceed?"The revised proposal went to every member, and the outcome is being decided with the re-assessments received. The C1.3 table above counts only those"
+          :"Every member, the Chair included, is re-marking this candidate: their sheets were returned to them. The C1.3 table above shows their updated marks once they submit again")+
+          (pv.agg!==""&&pv.agg!=null?"; the original seminar panel average was "+cocFmt(cocNum(pv.agg))+"/20":"")+". You then finalise the outcome in C1.6 from their recommendations \u2014 normally C or NC. If you confirm the candidate, the mark is capped at 10/20."+
+          (rs.proceed?"":" If a member doesn\u2019t respond, you don\u2019t have to wait: decide with the re-assessments you have, or determine the outcome yourself (above).")));
       }
-      body.append(tag("C1.3a",cocSec("C1.3a Resubmission after Major Revisions",rs.mode==="ask"?"the Chair chooses how it is assessed":rs.mode==="chair"?"re-marked by the Chair on behalf of the panel":"re-marked by every member",rb)));
+      body.append(tag("C1.3a",cocSec("C1.3a Resubmission after Major Revisions",rs.mode==="ask"?"the Chair chooses how it is assessed":rs.mode==="chair"?"re-marked by the Chair on behalf of the panel":rs.proceed?"decided with the re-assessments received":"re-marked by every member",rb)));
     }
     // C1.4
     const fb=el("div",{class:"grid",style:"gap:12px"});
@@ -22076,7 +22127,7 @@ function cocReportEditor(host,o){
     const c=cardShell("Part D — Sign-off",null,locked()?"ok":"act");
     const b=el("div",{style:"padding:14px 16px"});
     const cs=rep.chairSign;
-    const notIn=coded.filter(cd=>!marks[cd.key]?.submitted);
+    const notIn=coded.filter(cd=>cocSheetPending(marks[cd.key],rep));
     const perCand=cands.map(s=>({s,miss:cocChairMissing(cocCand(rep,g,s,marks,sem))})).filter(x=>x.miss.length);
     if(locked()){
       b.append(el("div",{class:"row",style:"align-items:flex-start;gap:18px"},
@@ -22127,10 +22178,11 @@ function cocReportEditor(host,o){
          with a button that goes straight to what is missing. */
       const rl=el("div",{class:"cx-ready ui"});
       rl.append(el("div",{class:"grp"},"Members' mark sheets \u00B7 "+(coded.length-notIn.length)+" of "+coded.length));
-      coded.forEach(cd=>{ const md=marks[cd.key], ok=!!md?.submitted;
+      coded.forEach(cd=>{ const md=marks[cd.key], ok=!cocSheetPending(md,rep), notRe=ok&&!md?.submitted;
         rl.append(el("div",{class:"it "+(ok?"ok":"no")},el("span",{class:"ic"},ok?"\u2713":"!"),
           el("div",{class:"tx"},cd.code+" "+(cd.m.name||"")+(cd.isChair?" (Chair)":""),
-            el("small",{},ok?(md.onBehalf?"Entered on their behalf ":"Signed & submitted ")+cocDay(md.submittedAt)
+            el("small",{},notRe?(cocRsOnly(md,rep).length?"Didn\u2019t re-assess "+cocStNames(cocRsOnly(md,rep),cands)+" \u2014 ":"")+"not needed now (marks for the others as signed)"
+              :ok?(md.onBehalf?"Entered on their behalf ":"Signed & submitted ")+cocDay(md.submittedAt)
               :cocRsOnly(md,rep)?((cocRsOnly(md,rep).length?"Re-marking "+cocStNames(cocRsOnly(md,rep),cands)+" \u2014 ":"")+"needs to sign again")
               :md&&Object.keys(md.cand||{}).length?"In progress \u2014 not submitted yet":"Not started")),
           ok?"":el("button",{class:"btn xs ghost",type:"button",onclick:()=>goStep("members")},"View")));
@@ -22175,7 +22227,8 @@ function cocReportEditor(host,o){
       }},role==="admin"?"✓ Approve on the Chair's behalf…":"✓ Approve & sign the report");
       b.append(el("div",{class:"row",style:"margin-top:14px"},btn,
         el("button",{class:"btn ghost",onclick:async()=>{ await save.flush(); cocDownload(g,sem,students,rep,marks); }},"⤓ Download draft (Word)"),
-        ready?"":el("span",{class:"muted ui",style:"font-size:12.5px"},"Approving opens once every sheet is in and every candidate is complete.")));
+        ready?"":el("span",{class:"muted ui",style:"font-size:12.5px"},"Approving opens once every sheet is in and every candidate is complete."+
+          (cands.some(s0=>cocRsWaiting(rep,s0.id))?" Waiting on a re-assessment of a revised proposal? You can decide with the ones received (C1.3a).":""))));
       const mb2=mrrBox(); if(mb2) b.append(mb2);
     }
     c.append(b); c.classList.add("coc-dl-focus","cx-anchor"); c.dataset.anchor="partD"; host.append(c);
@@ -22354,7 +22407,7 @@ async function viewCocAssess(v){
     const locked=!!rep&&(rep.status==="approved"||rep.status==="received");
     const ownSub=!!md?.submitted, wOpen=cocOpen(rep);
     const coded=cocCoded(gv);
-    const missing=rep?coded.filter(cd=>!panelMarks[cd.key]?.submitted):coded;
+    const missing=rep?coded.filter(cd=>cocSheetPending(panelMarks[cd.key],rep)):coded;
     const othersMissing=missing.filter(cd=>cd.key!==me.key);
     const allIn=!!rep&&coded.length>0&&!missing.length;
     const ready=allIn&&!locked?cands.filter(s=>!cocChairMissing(cocCand(rep,gv,s,panelMarks,sem)).length).length:0;
@@ -22413,7 +22466,7 @@ async function viewCocAssess(v){
     else if(mode==="marks"&&!ownSub&&!locked&&wOpen&&coded.length>1&&!othersMissing.length)
       v.append(cta("amber","Everyone else on the panel has submitted.",
         "Sign and submit your own marks below and the panel report is ready for you."));
-    else if(mode==="chair"&&rep&&!ownSub&&!locked)
+    else if(mode==="chair"&&rep&&!ownSub&&!locked&&cocSheetPending(md,rep))
       v.append(cta("amber","Your own marks aren’t submitted yet.",
         "The report can’t be approved until every member’s sheet — including yours — is in.",
         "✎ Enter my marks",()=>goMode("marks")));
@@ -22439,6 +22492,13 @@ async function viewCocAssess(v){
   if(rep&&!(rep.status==="approved"||rep.status==="received")) Object.keys(rep.cand||{}).forEach(id=>{
     const rs=rep.cand[id]?.resub; if(!rs||rs.mode!=="panel") return;
     const st=students.find(s=>s.id===id); if(!st) return;
+    /* The Chair went ahead with the re-assessments received: say so to a
+       member who hasn't sent theirs (it still counts if they do). */
+    if(rs.proceed&&!md?.submitted&&(cocRsOnly(md,rep)||[]).includes(id)){
+      v.append(noticeBar("clay","The Chair is deciding "+(st.name||"the candidate")+"’s revised proposal with the re-assessments already received, so yours is no longer needed for the report to be approved. You can still submit it before the report is approved and it will be counted.",
+        cocPropHref(rs.link)?cocPropLink(rs):""));
+      return;
+    }
     v.append(noticeBar("blue","Re-assess "+(st.name||"the candidate")+"’s revised proposal (round "+(rs.round||2)+")"+(cocPropHref(rs.link)?".":" — no link to the file yet; ask the MRes office."),
       cocPropHref(rs.link)?cocPropLink(rs):""));
   });
@@ -22495,11 +22555,11 @@ async function refreshCocBadge(){
       let own=null; try{ own=await DB.get("cocMarks",cocMarkId(g.id,me.key)); }catch(e){}
       if(cocDelPending(rep,me,own).length) why.push((g.label||"Panel")+": re-assess a revised proposal for the Chair");
       if(me.isChair&&Object.values(rep.cand||{}).some(c=>c?.resub?.mode==="ask")) why.push((g.label||"Panel")+": choose how a revised proposal is re-assessed");
-      if(!own?.submitted){ if(cocOpen(rep)) why.push((g.label||"Panel")+": submit your marks"); return; }
+      if(cocSheetPending(own,rep)){ if(cocOpen(rep)) why.push((g.label||"Panel")+": submit your marks"); return; }
       if(me.isChair){
         const mk=await cocGetMarks(g).catch(()=>({}));
         const coded=cocCoded(g);
-        if(coded.length&&coded.every(cd=>mk[cd.key]?.submitted)) why.push((g.label||"Panel")+": the panel report is ready for you");
+        if(coded.length&&coded.every(cd=>!cocSheetPending(mk[cd.key],rep))) why.push((g.label||"Panel")+": the panel report is ready for you");
       }
     }));
     paint(why.length,why);
@@ -23014,7 +23074,7 @@ function cocResubDialog(g0,rep,st,marks,sem,done){
         opt("chair","The Chair determines the outcome on behalf of the panel",
           "The Chair enters marks, a recommendation and comments on the revised proposal in the report. Members' signed sheets stay as they are."),
         opt("panel","Every panel member re-assesses it, the Chair included",
-          "Each member's sheet is returned to them with your note; they update their marks for "+(st.name||"this candidate")+" and sign again."),
+          "Each member's sheet is returned to them with your note; they update their marks for "+(st.name||"this candidate")+" and sign again. If a member doesn\u2019t respond, the Chair can decide with the re-assessments received, or determine the outcome themselves."),
         cocTip("Whichever you choose, the Chair can change it in the report until they approve it.")),
       el("div",{},el("label",{},"Link to the revised proposal"),link,
         cocTip("Download the file from Moodle, put it somewhere the panel can open (e.g. the panel’s documents folder) and paste the share link here. The Chair, a member the Chair delegates to, or every member if they all re-mark, get an “Open the revised proposal” button and the link in their email. The Chair can add or change it later.")),
@@ -23058,7 +23118,7 @@ function cocResubDialog(g0,rep,st,marks,sem,done){
         coded.forEach(cd=>{ if(!marks[cd.key]) return;
           ops.push({type:"set",coll:"cocMarks",id:cocMarkId(g0.id,cd.key),data:{submitted:false,submittedAt:0,sign:null,onBehalf:null,updatedAt:now,
             returnNote:{text:"Please re-assess "+nm+"'s revised proposal"+(rsFor.length>1?"s":"")+" (after Major Revisions) and update your marks and comments for them. Your marks for the other candidates are kept as you signed them."+(cocPropHref(lk)?" Revised proposal ("+(st.name||"")+"): "+cocPropHref(lk):"")+(cocT(note.value)?" "+cocT(note.value):""),
-              by:S.userName||"the MRes office",at:now,rsFor,rsAt:now}}}); });
+              by:S.userName||"the MRes office",at:now,rsFor,rsAt:now,prev:cocPrevSig(marks[cd.key])}}}); });
       }
       await DB.batchWrite(ops);
       toast("Report reopened for re-assessment until "+cocDT(cl)+".");
@@ -23127,7 +23187,88 @@ function cocResubRouteBox(rs,o){
       who?el("span",{class:"muted"}," \u00B7 "+who):""),
     R||ask?"":el("button",{class:"btn xs ghost",type:"button",onclick:()=>cocResubRouteDialog(rs,o,other)},
       other==="panel"?"\u21AA Send to every member instead\u2026":office?"The Chair determines it instead\u2026":"I\u2019ll determine it instead\u2026")));
+  if(rs.mode==="panel") box.append(cocResubProceedBox(rs,o));
   return box;
+}
+/* ---- Sent to every member, but not everyone has re-assessed ----
+   Who has sent their re-assessment back, who hasn't, and the choice to go
+   ahead with the ones received (rs.proceed = {at, who, name, note}) —
+   or to wait for everyone again. Determining the outcome alone is the
+   route switch just above. */
+function cocResubProceedBox(rs,o){
+  const {R,role}=o, office=role==="admin";
+  const ag=cocAgg(o.g,o.marks,o.st.id,o.rep);
+  const got=ag.rows.filter(r=>r.submitted&&!r.withdrew&&!r.absent);
+  const out=ag.rows.filter(r=>!r.submitted&&!r.withdrew&&!r.absent);
+  const nm=r=>r.code+" "+(r.name||"");
+  const wrap=el("div",{style:"margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px"});
+  if(rs.proceed){
+    const pr=rs.proceed;
+    wrap.append(el("div",{},el("strong",{},"Deciding with the re-assessments received: "),got.length?got.map(nm).join(", "):"none",
+      out.length?el("span",{}," \u00B7 not re-assessed: "+out.map(nm).join(", ")):"",
+      el("span",{class:"muted"}," \u00B7 "+(pr.who==="office"?"chosen by the MRes office":"chosen by the Chair")+(pr.name?" ("+pr.name+")":"")+(pr.at?" on "+cocDay(pr.at):""))));
+    if(cocT(pr.note)) wrap.append(el("div",{class:"muted",style:"margin-top:4px"},"Reason: "+pr.note));
+    wrap.append(el("div",{class:"muted ui",style:"font-size:12.5px;margin-top:4px"},
+      "Members who didn\u2019t re-assess no longer hold up approval, and their marks for this candidate aren\u2019t counted. A re-assessment that still arrives before the report is approved is counted too."));
+    if(!R) wrap.append(el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"btn xs ghost",type:"button",onclick:async()=>{
+      if(!window.confirm("Wait for every member\u2019s re-assessment again? The report can\u2019t be approved until "+(out.length?out.map(nm).join(", ")+(out.length===1?" sends theirs":" send theirs"):"everyone has re-assessed it")+"."+
+        (o.closesAt&&o.closesAt<=Date.now()?" The re-assessment window has closed, so they can\u2019t until it is reopened.":""))) return;
+      const keep=rs.proceed; rs.proceed=null;
+      try{ await o.commit((o.st.name||"The candidate")+"\u2019s revised proposal: waiting for every member\u2019s re-assessment again"); }
+      catch(e){ rs.proceed=keep; toast(e?.message||"Couldn\u2019t save.",true); return; }
+      toast("Waiting for every member again."); o.after&&o.after(); }},"\u21BA Wait for every member again")));
+    return wrap;
+  }
+  if(!out.length){
+    wrap.append(el("span",{},el("strong",{},"Re-assessments in: "),"all "+got.length+" \u2014 "+got.map(nm).join(", ")+"."));
+    return wrap;
+  }
+  wrap.append(el("div",{},el("strong",{},"Re-assessments in: "+got.length+" of "+(got.length+out.length)),
+    got.length?" \u2014 "+got.map(nm).join(", "):"",el("span",{}," \u00B7 waiting for "+out.map(nm).join(", "))));
+  if(R) return wrap;
+  wrap.append(el("div",{class:"muted ui",style:"font-size:12.5px;margin:4px 0 8px"},
+    "If a member doesn\u2019t respond, you don\u2019t have to wait: "+(office?"the Chair can":"you can")+" decide with the re-assessments already received, or determine the outcome "+(office?"on the panel\u2019s behalf":"yourself")+" (above)."));
+  wrap.append(el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},
+    el("button",{class:"btn sm",type:"button",onclick:()=>cocResubProceedDialog(rs,o,ag,got,out)},"\u2713 Decide with the re-assessments received\u2026")));
+  return wrap;
+}
+function cocResubProceedDialog(rs,o,ag,got,out){
+  const {role,st,coded}=o, office=role==="admin";
+  const name=st.name||"the candidate", nm=r=>r.code+" "+(r.name||"");
+  if(!got.length){ toast("No re-assessment has come back yet, so there is nothing to decide with. "+(office?"The Chair can determine the outcome on the panel\u2019s behalf instead.":"Use \u201CI\u2019ll determine it instead\u2026\u201D to decide it yourself."),true); return; }
+  const meOut=!office&&out.find(r=>r.cd?.isChair);
+  const outCd=out.map(r=>r.cd).filter(cd=>cd&&(office||!cd.isChair));
+  const emails=[...new Set(outCd.flatMap(cd=>memberEmails(cd.m)))];
+  const lines=[
+    "The outcome is decided from the "+(got.length===1?"one re-assessment":got.length+" re-assessments")+" received ("+got.map(nm).join(", ")+"). The mark starts at "+(got.length===1?"that member\u2019s total":"their average")+
+      (ag.avg.total!=null?" ("+cocFmt(ag.avg.total)+"/20)":"")+" and the outcome at "+(got.length===1?"their":"their majority")+" recommendation"+(ag.majority?" ("+ag.majority+")":"")+", as usual. "+(office?"The Chair still completes":"You still complete")+" C1.6 and approve"+(office?"s":"")+" the report.",
+    out.map(nm).join(", ")+(out.length===1?" hasn\u2019t":" haven\u2019t")+" re-assessed it. "+(out.length===1?"That sheet no longer holds":"Those sheets no longer hold")+" up approval: their marks for the other candidates stay as they signed them, and their marks for "+name+" aren\u2019t counted. If a re-assessment still arrives before the report is approved, it is counted too."];
+  if(meOut) lines.push("Your own re-assessment isn\u2019t in. If you want it counted, sign and submit your own sheet (\u201CMy marks\u201D) first.");
+  if(got.length===1) lines.push("Only one re-assessment is in \u2014 you may prefer to determine the outcome "+(office?"on the panel\u2019s behalf":"yourself")+" instead.");
+  const note=el("textarea",{rows:"2",placeholder:"e.g. "+(out[0]?.code||"P2")+" did not respond by the deadline (reminded on 3 Nov)."});
+  const mail=el("input",{type:"checkbox",style:"width:auto;margin:0",...(emails.length?{checked:"checked"}:{disabled:"disabled"})});
+  modal("Decide with the re-assessments received \u2014 "+name,
+    el("div",{class:"grid",style:"gap:12px"},
+      ...lines.map(t=>el("p",{class:"muted",style:"margin:0"},t)),
+      el("div",{},el("label",{},"Reason (optional \u2014 printed on the report)"),note),
+      emails.length?el("label",{class:"coc-chk"},mail,el("span",{},"Then email "+outCd.map(cd=>cd.m.name||cd.code).join(", ")+" to let them know")):""),
+    async()=>{
+      const now=Date.now(), nt=cocT(note.value);
+      const keep=rs.proceed||null;
+      rs.proceed={at:now,who:office?"office":"chair",name:S.userName||"",note:nt};
+      try{ await o.commit(name+"\u2019s revised proposal: decided with the re-assessments received ("+got.map(r=>r.code).join(", ")+"); not re-assessed by "+out.map(r=>r.code).join(", ")+(office?" (set by the office)":" (Chair\u2019s choice)")); }
+      catch(e){ rs.proceed=keep; toast(e?.message||"Couldn\u2019t save the choice.",true); return false; }
+      toast("Going ahead with the re-assessments received. Complete C1.6, then approve.");
+      if(emails.length&&mail.checked){
+        const chairCd=coded.find(x=>x.isChair);
+        openEmail(emails.join(","),"CoC re-assessment \u2014 "+name+"'s revised proposal",
+          "Dear "+(outCd.length===1?(outCd[0].m.name||"colleague"):"colleagues")+",\n\n"+(office?"The Chair will":"I will")+" now determine "+name+"\u2019s outcome on the revised proposal with the re-assessments already received, so your re-assessment is no longer needed for the report to be approved. "+
+          "If you have already started, you are welcome to finish it in the MRes Supervision Hub (\u201CCoC assessment\u201D, "+CPS_HUB_URL+") before the report is approved; it will then be counted."+(nt?"\n\n"+nt:"")+
+          "\n\nThank you,\n"+(S.userName||(office?"MRes Coordination":chairCd?.m?.name||"")),
+          !office&&chairCd?memberEmails(chairCd.m).join(","):"");
+      }
+      o.after&&o.after(); return true;
+    },"Decide with these");
 }
 function cocResubRouteDialog(rs,o,to){
   const {coded,marks,st,g,role}=o, office=role==="admin";
@@ -23147,7 +23288,7 @@ function cocResubRouteDialog(rs,o,to){
     if(from==="chair"&&cocDelTotal(rs.marks)!=null) lines.push("The marks already entered in C1.3a on the panel\u2019s behalf are set aside (kept, but no longer used).");
   }else{
     lines.push((office?"The Chair marks":"You mark")+" the revised proposal on behalf of the panel in C1.3a \u2014 or delegate"+(office?"s":"")+" it to a panel member \u2014 and decide"+(office?"s":"")+" the outcome. Members\u2019 signed sheets are not changed.");
-    if(open.length) lines.push(open.map(cd=>cd.isChair&&!office?"you":cd.code+" "+(cd.m.name||"")).join(", ").replace(/^you/,"You")+(open.length===1&&!(open[0].isChair&&!office)?" has":" have")+" not re-submitted yet. "+(open.length===1?"That sheet stays":"Those sheets stay")+" open, so "+(open.length===1?"they":"each")+" must sign and submit again (no changes needed) before the report can be approved \u2014 the note on their sheet tells them.");
+    if(open.length) lines.push(open.map(cd=>cd.isChair&&!office?"you":cd.code+" "+(cd.m.name||"")).join(", ").replace(/^you/,"You")+(open.length===1&&!(open[0].isChair&&!office)?" has":" have")+" not re-submitted yet. They don\u2019t need to re-mark "+name+" now, and "+(open.length===1?"that sheet doesn\u2019t":"those sheets don\u2019t")+" hold up approval: their marks for the other candidates stay as they signed them. The note on their sheet tells them.");
   }
   const recips=to==="panel"?coded.filter(cd=>office||!cd.isChair):[...open.filter(cd=>office||!cd.isChair),...(office&&chairCd&&!open.includes(chairCd)?[chairCd]:[])];
   const emails=[...new Set(recips.flatMap(cd=>memberEmails(cd.m)))];
@@ -23160,8 +23301,8 @@ function cocResubRouteDialog(rs,o,to){
       emails.length?el("label",{class:"coc-chk"},mail,el("span",{},"Then email "+(recips.length===1?(recips[0].m.name||recips[0].code):to==="panel"?"the panel members":recips.map(cd=>cd.m.name||cd.code).join(", ")))):""),
     async()=>{
       const now=Date.now(), nt=cocT(note.value), by=S.userName||(office?"the MRes office":"the Chair");
-      const keep={mode:rs.mode,routeBy:rs.routeBy||null,delegate:rs.delegate||null,returnedAt:rs.returnedAt||0};
-      rs.mode=to; rs.routeBy={who:office?"office":"chair",name:S.userName||"",at:now};
+      const keep={mode:rs.mode,routeBy:rs.routeBy||null,delegate:rs.delegate||null,returnedAt:rs.returnedAt||0,proceed:rs.proceed||null};
+      rs.mode=to; rs.routeBy={who:office?"office":"chair",name:S.userName||"",at:now}; rs.proceed=null;
       if(to==="panel"){ rs.delegate=null; rs.returnedAt=now; }
       /* Which candidates each returned sheet is reopened for (returnNote.rsFor).
          Only those are re-marked; the member's marks for everyone else stay
@@ -23172,12 +23313,12 @@ function cocResubRouteDialog(rs,o,to){
       const ops=[];
       if(to==="panel") sheets.forEach(cd=>ops.push({type:"set",coll:"cocMarks",id:cocMarkId(g.id,cd.key),data:{submitted:false,submittedAt:0,sign:null,onBehalf:null,updatedAt:now,
         returnNote:{text:"Please re-assess "+name+"\u2019s revised proposal (after Major Revisions) and update your marks, recommended outcome and comments for them."+
-          (othersNm?" You are also re-assessing "+othersNm+".":"")+" Your marks for the other candidates are kept as you signed them."+(cocPropHref(rs.link)?" Revised proposal: "+cocPropHref(rs.link):"")+(nt?" "+nt:""),by,at:now,rsFor,rsAt:now}}}));
+          (othersNm?" You are also re-assessing "+othersNm+".":"")+" Your marks for the other candidates are kept as you signed them."+(cocPropHref(rs.link)?" Revised proposal: "+cocPropHref(rs.link):"")+(nt?" "+nt:""),by,at:now,rsFor,rsAt:now,prev:cocPrevSig(marks[cd.key])}}}));
       else open.forEach(cd=>ops.push({type:"set",coll:"cocMarks",id:cocMarkId(g.id,cd.key),data:{submitted:false,updatedAt:now,
         returnNote:{text:(cd.isChair?"You (the Chair) will now determine "+name+"\u2019s outcome on the revised proposal on behalf of the panel."
           :"The Chair will now determine "+name+"\u2019s outcome on the revised proposal on behalf of the panel, so you don\u2019t need to re-mark them.")+
           (othersNm?" You still need to re-assess "+othersNm+"\u2019s revised proposal, then sign and submit your sheet again."
-            :" Please sign and submit your sheet again (no changes needed) so the report can be approved.")+(!cd.isChair&&nt?" "+nt:""),by,at:now,rsFor,rsAt:now}}}));
+            :" Nothing more is needed from you: your marks for the other candidates are kept as you signed them.")+(!cd.isChair&&nt?" "+nt:""),by,at:now,rsFor,rsAt:now,prev:cocPrevSig(marks[cd.key])}}}));
       const msg=name+"\u2019s revised proposal: "+(to==="panel"?"sent to every panel member to re-assess":"to be determined by the Chair on behalf of the panel")+" ("+(office?"set by the office":"Chair\u2019s choice")+")";
       try{ await o.commit(msg,ops); }
       catch(e){ Object.assign(rs,keep); toast(e?.message||"Couldn\u2019t save the choice.",true); return false; }
@@ -23193,7 +23334,7 @@ function cocResubRouteDialog(rs,o,to){
           !office&&chairCd?memberEmails(chairCd.m).join(","):"");
         else openEmail(emails.join(","),"CoC re-assessment \u2014 "+name+"'s revised proposal",
           "Dear "+(recips.length===1?(recips[0].m.name||"colleague"):"colleagues")+",\n\n"+(office?"The MRes office has set that the Panel Chair will determine "+name+"\u2019s outcome on the revised proposal on behalf of the panel.":"I will determine "+name+"\u2019s outcome on the revised proposal on behalf of the panel.")+
-          (open.length?" Panel members who had their sheet returned for re-marking don\u2019t need to re-mark: please open \u201CCoC assessment\u201D ("+CPS_HUB_URL+") and sign and submit your sheet again (no changes needed) so the report can be approved.":"")+
+          (open.length?" Panel members who had their sheet returned for re-marking don\u2019t need to re-mark "+name+" any more; nothing more is needed from you for the report to be approved.":"")+
           (office&&chairCd&&recips.includes(chairCd)?" Chair: please open \u201CCoC assessment\u201D \u2192 Panel report (Chair), enter your marks, recommendation and comments in C1.3a (or delegate the re-assessment to a panel member), complete C1.6 and approve and sign the report again.":"")+lk+(nt?"\n\n"+nt:"")+sign,
           !office&&chairCd?memberEmails(chairCd.m).join(","):"");
       }
