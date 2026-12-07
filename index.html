@@ -28625,22 +28625,41 @@ const TX_RULES=[
 "//   docArchive/{id}  preserved Word forms and uploads. Never changed once",
 "//     written; read by the office and the people named in memberUids.",
 "// ============================================================",
+"// Opening and closing times set by the office on the semester",
+"// (semesters/{id}.res906.<progress|submission|exam> = {opensAt, closesAt} in ms;",
+"// 0 or missing = no limit). Only the office writes semesters.",
+"function res906Open(semId, k) {",
+"  let w = get(/databases/$(database)/documents/semesters/$(semId)).data",
+"            .get('res906', {}).get(k, {});",
+"  let o = w.get('opensAt', 0);",
+"  let c = w.get('closesAt', 0);",
+"  return (o == 0 || request.time.toMillis() >= o)",
+"    && (c == 0 || request.time.toMillis() < c);",
+"}",
+"",
 "match /progressReviews/{code} {",
 "  allow get: if true;",
 "  allow list: if isAdmin()",
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids);",
 "  allow create: if isAdmin()",
 "    || (isSignedIn() && request.resource.data.principalUid == request.auth.uid",
-"        && request.auth.uid in request.resource.data.memberUids);",
+"        && request.auth.uid in request.resource.data.memberUids",
+"        && res906Open(request.resource.data.semesterId, 'progress'));",
 "  allow delete: if isAdmin();",
 "  allow update: if isAdmin()",
-"    // the supervisors: everything except whose review it is, and the office's receipt",
+"    // the supervisors, at any time: filing the signed Word form in the archive",
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids",
+"        && request.resource.data.diff(resource.data).affectedKeys()",
+"             .hasOnly(['archiveId', 'archivedAt', 'sentAt', 'history', 'updatedAt']))",
+"    // the supervisors, while the window is open: everything except whose review it is",
+"    || (isSignedIn() && request.auth.uid in resource.data.memberUids",
+"        && res906Open(resource.data.semesterId, 'progress')",
 "        && !request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasAny(['code', 'studentDocId', 'semesterId', 'sid', 'memberUids',",
 "                      'principalUid', 'coUid', 'received', 'receivedAt', 'receivedBy']))",
 "    // the student, signed out, holding the code",
 "    || (resource.data.status in ['withstudent', 'studentdone']",
+"        && res906Open(resource.data.semesterId, 'progress')",
 "        && request.resource.data.status in ['withstudent', 'studentdone', 'complete']",
 "        && request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasOnly(['sec4', 'signS', 'status', 'studentDoneAt', 'completedAt', 'updatedAt']));",
@@ -28655,15 +28674,18 @@ const TX_RULES=[
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids);",
 "  allow create: if isAdmin()",
 "    || (isStaff() && isPrincipalOf(id)",
+"        && res906Open(request.resource.data.semesterId, 'submission')",
 "        && request.resource.data.principalUid == request.auth.uid",
 "        && request.auth.uid in request.resource.data.memberUids);",
 "  allow update: if isAdmin()",
 "    || (isSignedIn() && resource.data.principalUid == request.auth.uid",
 "        && resource.data.get('status', 'draft') == 'draft'",
+"        && res906Open(resource.data.semesterId, 'submission')",
 "        && !request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasAny(['studentDocId', 'semesterId', 'sid', 'principalUid', 'coUid', 'memberUids', 'returnNote']))",
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids",
 "        && resource.data.get('status', 'draft') == 'draft'",
+"        && res906Open(resource.data.semesterId, 'submission')",
 "        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['noms', 'updatedAt']));",
 "  allow delete: if isAdmin();",
 "}",
@@ -28681,11 +28703,13 @@ const TX_RULES=[
 "    // the nominee, by code: the eligibility and conflict-of-interest declaration",
 "    // (QA72 6.5.4). Only the office can confirm the appointment.",
 "    || (resource.data.status == 'invited'",
+"        && res906Open(resource.data.semesterId, 'exam')",
 "        && request.resource.data.status in ['invited', 'declared', 'declined']",
 "        && request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasOnly(['f', 'status', 'declaredAt', 'declinedAt', 'declineReason', 'savedAt', 'updatedAt']))",
 "    // the appointed examiner, by code, until the report is submitted",
 "    || (resource.data.status in ['appointed', 'accepted', 'draft', 'returned']",
+"        && res906Open(resource.data.semesterId, 'exam')",
 "        && request.resource.data.status in ['appointed', 'accepted', 'draft', 'returned', 'submitted', 'declined']",
 "        && request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasOnly(['f', 'status', 'sign', 'attach', 'extReq', 'declinedAt', 'declineReason',",
@@ -28699,6 +28723,7 @@ const TX_RULES=[
 "    || (isSignedIn() && request.auth.uid in request.resource.data.memberUids)",
 "    // an examiner attaching a file to their own, still-open report",
 "    || (request.resource.data.kind == 'examAttach'",
+"        && res906Open(request.resource.data.semesterId, 'exam')",
 "        && get(/databases/$(database)/documents/examPortal/$(request.resource.data.refId)).data.status",
 "             in ['appointed', 'accepted', 'draft', 'returned']);",
 "  allow update: if false;",
@@ -28946,6 +28971,68 @@ function archiveCard(refId,opts={}){
   return card;
 }
 
+/* ============================================================
+   OPENING AND CLOSING TIMES — set by the office, per semester
+   Each of the three RES906 processes has its own window, stored on the
+   semester (semesters/{id}.res906.{progress|submission|exam} =
+   {opensAt, closesAt} in ms; 0 = no limit). Outside the window the
+   supervisors, students and examiners can read but not change anything;
+   the office always can. The database rules check the same times, so a
+   closed window can't be got round from another browser.
+   ============================================================ */
+const TX_WIN={progress:"Progress reviews",submission:"Thesis submission",exam:"Thesis examination"};
+const txWin=(sem,k)=>sem?.res906?.[k]||{};
+function txWinState(sem,k){
+  const w=txWin(sem,k), now=Date.now();
+  if(!w.opensAt&&!w.closesAt) return {k:"unset",open:true,w};
+  if(w.opensAt&&now<w.opensAt) return {k:"before",open:false,w};
+  if(w.closesAt&&now>=w.closesAt) return {k:"after",open:false,w};
+  return {k:"open",open:true,w};
+}
+const txOpen=(semId,k)=>txWinState(semOf(semId),k).open;
+function txWinText(sem,k){
+  const s=txWinState(sem,k), w=s.w;
+  return s.k==="unset"?"Always open — no opening or closing time set":
+    s.k==="before"?"Opens "+cocDT(w.opensAt)+(w.closesAt?" · closes "+cocDT(w.closesAt):""):
+    s.k==="after"?"Closed "+cocDT(w.closesAt):
+    "Open"+(w.opensAt?" since "+cocDT(w.opensAt):"")+(w.closesAt?" · closes "+cocDT(w.closesAt):" · no closing time");
+}
+const txWinPill=(sem,k)=>{ const s=txWinState(sem,k); return el("span",{class:"pill "+(s.k==="open"?"approved":s.k==="unset"?"none":s.k==="before"?"blue":"missed")},
+  s.k==="open"?"Open":s.k==="unset"?"No window":s.k==="before"?"Not open yet":"Closed"); };
+/* what everyone but the office sees when the window is shut */
+function txWinNotice(semId,k,who){
+  const sem=semOf(semId), s=txWinState(sem,k);
+  if(s.open) return s.w.closesAt?noticeBar(txDaysTo(ymdOf(new Date(s.w.closesAt)))<=3?"amber":"blue",TX_WIN[k]+" closes "+cocDT(s.w.closesAt)+"."):"";
+  return noticeBar(s.k==="before"?"blue":"clay",TX_WIN[k]+(s.k==="before"?" opens "+cocDT(s.w.opensAt)+".":" closed "+cocDT(s.w.closesAt)+".")+" "+
+    (who||"You can read everything here, but changes and signatures are only possible while it is open. Contact the Research Office if you need more time."));
+}
+/* the office's control */
+function txWindowCard(k,onSaved,extra){
+  const sem=activeSemester(); if(!sem) return "";
+  const w=txWin(sem,k);
+  const o=el("input",{type:"datetime-local",value:cocLocalIn(w.opensAt)}), c=el("input",{type:"datetime-local",value:cocLocalIn(w.closesAt)});
+  const save=async(opensAt,closesAt)=>{
+    if(opensAt&&closesAt&&closesAt<=opensAt){ toast("The closing time must be after the opening time.",true); return; }
+    const res906={...(sem.res906||{}),[k]:{opensAt,closesAt,by:S.userName||"",at:Date.now()}};
+    try{ await DB.update("semesters",sem.id,{res906}); sem.res906=res906; toast(TX_WIN[k]+": "+txWinText(sem,k)+"."); onSaved?.(); }
+    catch(e){ toast(e?.message||"Couldn't save the times.",true); }
+  };
+  const ms=inp=>inp.value?new Date(inp.value).getTime():0;
+  return el("div",{class:"card tx-card tx-win"},
+    el("div",{class:"tx-cardh"},el("h3",{},"Opening and closing time — "+TX_WIN[k]),txWinPill(sem,k)),
+    el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},txWinText(sem,k)+". "+
+      (k==="progress"?"Supervisors start, complete, share and sign reviews, and students complete Section 4 and sign, only while it is open.":
+       k==="submission"?"Supervisors record the pre-submission Viva Voce, sign the certification, nominate examiners and submit only while it is open.":
+       "Examiners declare, write, sign and submit their reports only while it is open. Each examiner's own six-week due date still applies.")+" The office can always make changes."),
+    el("div",{class:"row",style:"gap:12px;align-items:flex-end"},
+      el("div",{class:"field"},el("label",{},"Opens"),o),el("div",{class:"field"},el("label",{},"Closes"),c),
+      el("button",{class:"btn sm",onclick:()=>save(ms(o),ms(c))},"Save times"),
+      el("button",{class:"btn ghost sm",onclick:()=>save(0,0)},"Remove the window"),
+      el("button",{class:"btn ghost sm",onclick:()=>save(txWin(sem,k).opensAt||0,Date.now())},"Close now"),
+      el("button",{class:"btn ghost sm",onclick:()=>save(Date.now(),txWin(sem,k).closesAt>Date.now()?txWin(sem,k).closesAt:0)},"Open now")),
+    extra||"");
+}
+
 
 /* ============================================================
    19A. MRes PROGRESS REVIEW FORM (RES906)
@@ -29093,6 +29180,8 @@ async function viewProgress(v){
   v.append(el("div",{class:"section-title"},el("div",{},
     el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Progress reviews"))));
   const bar=el("div",{class:"toolbar"}); bar.append(semesterPicker(()=>viewProgress(v))); v.append(bar);
+  v.append(admin?txWindowCard("progress",()=>viewProgress(v)):txWinNotice(S.activeSem,"progress"));
+  const winOpen=admin||txOpen(S.activeSem,"progress");
   let students=[], reviews=[];
   try{ [students,reviews]=await Promise.all([myNoteStudents(),prLoad(S.activeSem)]); }
   catch(e){ console.warn(e); v.append(txRuleHelp(e,"Progress reviews")); return; }
@@ -29136,7 +29225,7 @@ async function viewProgress(v){
     const rv=rvOf(st), mine=admin||st.principalUid===S.uid;
     const sg=rv?prSigns(rv).filter(([,f])=>rv[f]?.img).length+" / "+prSigns(rv).length:"";
     const act=rv?el("button",{class:"btn sm",onclick:()=>{ S.prOpen=rv.id; viewProgress(v); }},"Open")
-      :mine?el("button",{class:"btn sm",onclick:async e=>{ e.target.disabled=true; const c=await prStart(st).catch(err=>{ toast(err?.message||"Couldn't start the review.",true); return null; });
+      :mine?el("button",{class:"btn sm",disabled:winOpen?null:"disabled",title:winOpen?"":"Progress reviews are closed",onclick:async e=>{ e.target.disabled=true; const c=await prStart(st).catch(err=>{ toast(err?.message||"Couldn't start the review.",true); return null; });
           if(c){ S.prOpen=c; viewProgress(v); } else e.target.disabled=false; }},"Start review")
       :el("span",{class:"muted",style:"font-size:12.5px"},"The principal supervisor starts it");
     tb.append(el("tr",{},
@@ -29167,8 +29256,9 @@ async function prEditor(v,code){
   }
   const save=cocSaveState();
   let timer=0;
-  const teamEdit=()=>(admin||isP)&&rv.status==="draft";
-  const coEdit=()=>(admin||isC)&&rv.status==="draft";
+  const winOK=()=>admin||txOpen(rv.semesterId,"progress");
+  const teamEdit=()=>(admin||isP)&&rv.status==="draft"&&winOK();
+  const coEdit=()=>(admin||isC)&&rv.status==="draft"&&winOK();
   function touch(fields){
     save.set("Unsaved changes"); clearTimeout(timer);
     timer=setTimeout(async()=>{
@@ -29199,6 +29289,7 @@ async function prEditor(v,code){
       prPill(rv),
       el("button",{class:"btn sm",style:"background:#fff;color:#1F1F5C",onclick:()=>prDownload(rv)},"⤓ Word form")));
     v.append(prTracker(rv));
+    if(!admin) v.append(txWinNotice(rv.semesterId,"progress"));
     v.append(prNextCard(rv));
 
     /* Section 1 */
@@ -29282,7 +29373,7 @@ async function prEditor(v,code){
       el("div",{class:"tx-sech"},"Section 5 — Declarations & Signatures"),
       el("p",{style:"font-size:13.5px;margin:0 0 12px"},PR_DECL),
       el("div",{class:"tx-signs"},...prSigns(rv).map(([slot,f,label])=>{
-        const mine=rv.status==="studentdone"&&!rv[f]?.img&&((slot==="P"&&isP)||(slot==="C"&&isC));
+        const mine=winOK()&&rv.status==="studentdone"&&!rv[f]?.img&&((slot==="P"&&isP)||(slot==="C"&&isC));
         const who=slot==="S"?rv.name:slot==="P"?(rv.sec1?.team?.principal?.name||""):(rv.sec1?.team?.co?.name||"");
         return el("div",{class:"tx-sign"},el("div",{class:"k"},label),el("div",{class:"muted",style:"font-size:12.5px"},who),
           rv[f]?.img?cocSigView(rv[f]):mine?el("button",{class:"btn sm",onclick:()=>prSign(slot)},"✎ Sign"):
@@ -29315,6 +29406,7 @@ async function prEditor(v,code){
   }
   function prActions(rv){
     const a=[], k=prStatusKey(rv);
+    if(!winOK()){ if(rv.archiveId) a.push(el("button",{class:"btn ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Signed copy")); return a; }
     if(k==="draft"&&(admin||isP)) a.push(el("button",{class:"btn",onclick:async()=>{
       await flush(); const m=prMissingTeam(rv);
       if(m.length){ toast("Still to do: "+m[0]+(m.length>1?" (+"+(m.length-1)+" more)":""),true); return; }
@@ -29455,7 +29547,8 @@ function renderReviewStudent(rv0){
   const main=el("main",{class:"sp-main ap-main"});
   document.body.append(el("div",{class:"sp"},top,main),toastNode());
   let timer=0, dirty=false;
-  const editable=()=>rv.status==="withstudent";
+  const winOpen=()=>txOpen(rv.semesterId,"progress");
+  const editable=()=>rv.status==="withstudent"&&winOpen();
   async function saveNow(){
     if(!dirty||!editable()) return true; clearTimeout(timer); saveLine.textContent="Saving…";
     try{ await DB.set("progressReviews",code,{sec4:rv.sec4,updatedAt:Date.now()}); dirty=false; saveLine.textContent="Saved "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); return true; }
@@ -29472,6 +29565,7 @@ function renderReviewStudent(rv0){
     const tips={withstudent:"Read what your supervisors wrote in Sections 1–3, then complete Section 4 and submit it. Your answers are saved as you go.",
       studentdone:rv.signS?.img?"You have signed. Your supervisors sign next; you can download a copy once everyone has signed.":"Thank you — Section 4 is submitted. Meet with your supervisors to discuss the review, then sign Section 5 below.",
       complete:"Everyone has signed. Your supervisors send the form to the Research Office. You can download a copy below."};
+    main.append(txWinNotice(rv.semesterId,"progress","You can read your review, but Section 4 and your signature can only be completed while it is open. Contact your supervisor or the Research Office."));
     if(tips[rv.status]) main.append(noticeBar(rv.status==="withstudent"?"blue":rv.status==="complete"?"green":"amber",tips[rv.status]));
     main.append(el("details",{class:"sp-card tx-card"},el("summary",{},"About this form"),...PR_PURPOSE.map(x=>el("p",{style:"font-size:13.5px"},x))));
     /* 1–3, read only */
@@ -29507,7 +29601,7 @@ function renderReviewStudent(rv0){
       main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 5 — Declarations & Signatures"),
         el("p",{style:"font-size:13.5px;margin:0 0 12px"},PR_DECL),
         el("div",{class:"tx-signs"},...prSigns(rv).map(([slot,f,label])=>el("div",{class:"tx-sign"},el("div",{class:"k"},label),
-          rv[f]?.img?cocSigView(rv[f]):slot==="S"&&rv.status==="studentdone"?el("button",{class:"btn sm",onclick:signMe},"✎ Sign"):el("span",{class:"muted",style:"font-size:12.5px"},"Not signed yet"))))));
+          rv[f]?.img?cocSigView(rv[f]):slot==="S"&&rv.status==="studentdone"&&winOpen()?el("button",{class:"btn sm",onclick:signMe},"✎ Sign"):el("span",{class:"muted",style:"font-size:12.5px"},"Not signed yet"))))));
     }
     if(rv.status==="complete") main.append(el("div",{class:"row",style:"margin-top:12px"},el("button",{class:"btn",onclick:()=>prDownload(rv)},"⤓ Download a copy (Word)")));
   }
@@ -29769,7 +29863,7 @@ async function exOpen(code,mail){
   const g=txGate(); if(g.until&&g.until>Date.now()){ toast("Too many attempts. Try again in "+Math.max(1,Math.ceil((g.until-Date.now())/60000))+" minutes.",true); return; }
   if(DEMO) seedDemo();
   let pt=null;
-  try{ pt=await DB.get("examPortal",c); }catch(e){ console.warn(e); toast("Online examination isn't switched on for this site yet — please contact the Research Office.",true); return; }
+  try{ const sems=await DB.list("semesters").catch(()=>null); if(sems) S.semesters=sems; pt=await DB.get("examPortal",c); }catch(e){ console.warn(e); toast("Online examination isn't switched on for this site yet — please contact the Research Office.",true); return; }
   if(!pt||pt.kind!=="thesisexam"||!exEmails(pt.email).includes(m)){
     const st=txGateFail(); toast(st.until&&st.until>Date.now()?"Too many attempts — try again in 10 minutes.":"That code and email address don't match an examination. Check both and try again.",true); return; }
   txGateSave({});
@@ -29791,8 +29885,9 @@ function exSheet(host,pt0,opts={}){
   const f=pt.f=pt.f||{}; f.coi=f.coi||{}; f.decl=f.decl||{}; f.elig=f.elig||{}; f.crit=f.crit||{}; f.amend=f.amend||[]; f.integrity=f.integrity||{}; f.viva=f.viva||{};
   const pre=pt.pre||{};
   const saveLine=opts.standalone?document.getElementById("ex-save"):el("span",{class:"coc-saved muted ui"});
-  const declaring=()=>!office&&pt.status==="invited";
-  const working=()=>!office&&EX_WORKING.includes(pt.status);
+  const winOK=()=>office||txOpen(pt.semesterId,"exam");
+  const declaring=()=>!office&&pt.status==="invited"&&winOK();
+  const working=()=>!office&&EX_WORKING.includes(pt.status)&&winOK();
   const appointed=()=>EX_WORKING.includes(pt.status)||pt.status==="submitted";
   let timer=0, dirty=false;
   const stamp=t=>{ if(saveLine) saveLine.textContent=t; };
@@ -29816,6 +29911,7 @@ function exSheet(host,pt0,opts={}){
       el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Thesis Examination — Examiner's Report"+(round>1?" · Re-examination":"")),
         el("div",{class:"n"},pre.title||"Thesis"),el("div",{class:"s"},"Candidate: "+(pre.name||"")+" · "+(pre.discipline||"Master of Research")+(office?" · Examiner: "+(pt.name||""):""))),
       exPill(pt.status)));
+    if(!office) host.append(txWinNotice(pt.semesterId,"exam","You can read the examination, but the declaration and the report can only be completed while it is open. Please contact the Research Office."));
     if(pt.status==="declared") host.append(noticeBar("amber",office?"The examiner's declaration is in. Confirm the appointment from their row.":
       "Thank you — your declaration is with the Research Office. Once your appointment is confirmed you'll receive an email, and the thesis and the report form open on this page."));
     if(pt.status==="returned"&&pt.returnNote) host.append(noticeBar("amber","The Research Office returned your report: "+pt.returnNote+" Make the changes and submit it again."));
@@ -30017,6 +30113,7 @@ async function viewThesisExam(v){
     el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Thesis examination"))));
   const bar=el("div",{class:"toolbar"}); bar.append(semesterPicker(()=>viewThesisExam(v))); v.append(bar);
   let students=[], exams=[], pts=[];
+  const winSlot=el("div",{}); v.append(winSlot);
   try{ [students,exams,pts]=await Promise.all([DB.list("students",{semesterId:S.activeSem}),DB.list("thesisExams",{semesterId:S.activeSem}),DB.list("examPortal",{semesterId:S.activeSem})]); }
   catch(e){ console.warn(e); v.append(txRuleHelp(e,"The thesis examination")); return; }
   if(!v.isConnected) return;
@@ -30024,6 +30121,8 @@ async function viewThesisExam(v){
   const exOf=st=>exams.find(x=>x.id===st.id)||null, ptsOf=st=>pts.filter(p=>p.examId===st.id);
   const stages=students.map(st=>exOf(st)?.status==="withdrawn"?"withdrawn":exStageOf(exOf(st),ptsOf(st)));
   v.append(el("div",{class:"tx-stats"},...Object.entries(EX_STAGE).map(([k,d])=>el("div",{class:"tx-stat"},el("b",{class:"mono"},String(stages.filter(x=>x===k).length)),el("span",{},d.label)))));
+  { const w=txWin(sem,"exam"), past=w.closesAt?pts.filter(p=>EX_WORKING.includes(p.status)&&p.pre?.dueBy&&new Date(p.pre.dueBy+"T23:59:59").getTime()>w.closesAt):[];
+    winSlot.append(txWindowCard("exam",()=>viewThesisExam(v),past.length?noticeBar("amber","The window closes before the due date of "+past.map(p=>p.name+" ("+txLong(p.pre.dueBy)+")").join(", ")+". They will be locked out before their six weeks are up (PR72 4.6.3) — move the closing time, or shorten their due date only by agreement."):"")); }
   v.append(exQaCard(exams,pts));
   const late=pts.filter(p=>EX_WORKING.includes(p.status)&&p.pre?.dueBy&&txDaysTo(p.pre.dueBy)<0);
   const waiting=pts.filter(p=>p.status==="declared"||p.extReq?.status==="pending");
@@ -30972,6 +31071,8 @@ async function viewThesisSubmission(v){
   if(S.tsOpen) return tsEditor(v,S.tsOpen);
   v.append(el("div",{class:"section-title"},el("div",{},el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Thesis submission"))));
   const bar=el("div",{class:"toolbar"}); bar.append(semesterPicker(()=>viewThesisSubmission(v))); v.append(bar);
+  v.append(S.role==="admin"?txWindowCard("submission",()=>viewThesisSubmission(v)):txWinNotice(S.activeSem,"submission"));
+  const winOpen=S.role==="admin"||txOpen(S.activeSem,"submission");
   let students=[], certs=[];
   try{ [students,certs]=await Promise.all([myNoteStudents(),tsLoad(S.activeSem)]); }
   catch(e){ v.append(txRuleHelp(e,"Thesis submission")); return; }
@@ -30994,7 +31095,7 @@ async function viewThesisSubmission(v){
       el("td",{class:"mono"},tsNoms(c).length+" / 3"),
       el("td",{},tsPill(c)),
       el("td",{style:"text-align:right"},c?el("button",{class:"btn sm",onclick:()=>{ S.tsOpen=st.id; viewThesisSubmission(v); }},"Open")
-        :mine?el("button",{class:"btn sm",onclick:async e=>{ e.target.disabled=true;
+        :mine?el("button",{class:"btn sm",disabled:winOpen?null:"disabled",onclick:async e=>{ e.target.disabled=true;
             try{ await tsCreate(st); S.tsOpen=st.id; viewThesisSubmission(v); }catch(err){ toast(err?.message||"Couldn't start.",true); e.target.disabled=false; } }},"Start")
         :el("span",{class:"muted",style:"font-size:12.5px"},"The principal supervisor starts it"))));
   });
@@ -31018,7 +31119,7 @@ async function tsEditor(v,stId){
   c.viva=c.viva||{}; c.cert=c.cert||{}; c.noms=c.noms||[];
   const back=()=>{ S.tsOpen=null; drawMain(); };
   const save=cocSaveState(); let timer=0;
-  const draft=()=>c.status!=="submitted";
+  const draft=()=>c.status!=="submitted"&&(admin||txOpen(c.semesterId,"submission"));
   const pEdit=()=>(admin||isP)&&draft();
   const nEdit=()=>(admin||isMember)&&draft();
   function touch(fields){
@@ -31035,6 +31136,7 @@ async function tsEditor(v,stId){
     v.append(el("div",{class:"coc-band ui"},el("img",{src:COC_LOGO_SRC,alt:"CIHE"}),
       el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"Thesis submission · RES906 · PR72 4.4, 4.5, 4.10"),el("div",{class:"n"},(c.name||"")+" · "+(c.sid||"")),
         el("div",{class:"s"},"Supervisory panel: "+(sup||"—"))),tsPill(c)));
+    if(!admin) v.append(txWinNotice(c.semesterId,"submission"));
     if(c.status==="submitted") v.append(noticeBar("green","Submitted to the Research Office on "+cocDT(c.submittedAt)+". The office checks the candidate's documents and starts the examination."+(admin?"":" Ask the office if something needs to change.")));
     else if(c.returnNote) v.append(noticeBar("amber","Returned by the Research Office: "+c.returnNote));
 
