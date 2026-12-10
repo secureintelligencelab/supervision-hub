@@ -3260,6 +3260,8 @@
   .pr-sug{flex:none;white-space:nowrap}
   .pr-prep{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--sunken)}
   .pr-prep > summary{cursor:pointer;font-weight:650;font-size:13.5px}
+  .pr-groups{display:grid;gap:6px}
+  .pr-group{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--paper-2)}
   .pr-plan-t td{vertical-align:top}
   .pr-ch{white-space:nowrap;color:var(--ink-soft);font-size:13px}
   .pr-ch input{display:inline-block;padding:4px 6px;margin:0 2px}
@@ -29359,16 +29361,91 @@ async function prGenerate(st,quiet){
   if(!quiet) toast("Report generated for "+(st.name||"the student")+". Send the links next.");
   return code;
 }
-/* The links, as a spreadsheet for a mail merge. */
-function prLinksCsv(sem,students,reviews){
-  const q=x=>'"'+String(x==null?"":x).replace(/"/g,'""')+'"';
-  const rows=[["Student","Student ID","Student email","Student link","Code","Principal supervisor","Principal email","Associate supervisor","Associate email","Supervisors' link","Status"]];
-  students.forEach(st=>{ const rv=reviews.find(r=>r.studentDocId===st.id); if(!rv||prLegacy(rv)) return;
-    const P=staffById(st.principalUid), C=staffById(st.coUid), c=rv.code||rv.id;
-    rows.push([st.name,st.sid,st.email,prLink(c),apFmt(c),st.principalName||P?.name,emailsOf(P).join("; "),st.coName||C?.name||"",emailsOf(C).join("; "),prStaffLink(c),PR_STATUS[prStatusKey(rv)].label]); });
-  if(rows.length===1){ toast("Generate the reports first.",true); return; }
-  saveBlob(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}),txSafeName("Progress report links - "+(sem?.label||""))+".csv");
-  toast("Links downloaded — one row per student, ready for a mail merge.");
+/* One group per principal supervisor: their students that have a report. */
+function prGroups(students,reviews){
+  const by={};
+  students.forEach(st=>{
+    const rv=reviews.find(r=>r.studentDocId===st.id); if(!rv||prLegacy(rv)||!st.principalUid) return;
+    const g=by[st.principalUid]||(by[st.principalUid]={uid:st.principalUid,P:staffById(st.principalUid),name:"",items:[]});
+    g.name=g.P?.name||st.principalName||"Principal supervisor";
+    g.items.push({st,rv,C:st.coUid?staffById(st.coUid):null,coName:st.coName||""});
+  });
+  return Object.values(by).map(g=>({...g,items:g.items.sort((a,b)=>String(a.st.name||"").localeCompare(String(b.st.name||"")))}))
+    .sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+}
+const prUniq=list=>[...new Set(list.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))];
+const prMeetBit=rv=>rv.meet?.heldOn?"meeting held "+txLong(rv.meet.heldOn):rv.meet?.plannedAt?"meeting booked for "+prWhen(rv.meet.plannedAt):"";
+/* To the principal supervisor, every associate supervisor of those students in copy. */
+function prEmailGroupSupervisors(sem,g){
+  const w=txWin(sem,"progress"), to=prUniq(emailsOf(g.P));
+  if(!to.length){ toast("No email address is on file for "+g.name+".",true); return; }
+  const cc=prUniq(g.items.flatMap(x=>emailsOf(x.C))).filter(e=>!to.includes(e));
+  const n=g.items.length;
+  openEmail(to.join(","),"MRes Thesis Progress Reports — your "+(n===1?"student":n+" students")+" — "+(sem?.label||""),
+    "Dear "+g.name+(cc.length?" (associate supervisors in copy)":"")+",\n\n"+
+    "The MRes Thesis Progress Report"+(n===1?" for your RES906 student is":"s for your "+n+" RES906 students are")+" ready"+(w.closesAt?" and must be submitted to the Research Office by "+cocDT(w.closesAt):"")+". "+
+    "Each link below opens that student's report in the MRes Supervision Hub (sign in when asked):\n\n"+
+    g.items.map(x=>"  • "+(x.st.name||"")+" ("+(x.st.sid||"")+")"+(x.C||x.coName?" — associate supervisor: "+(x.C?.name||x.coName):" — no associate supervisor")+
+      (prMeetBit(x.rv)?" — "+prMeetBit(x.rv):"")+"\n    "+prStaffLink(x.rv.code||x.rv.id)).join("\n\n")+"\n\n"+
+    "For each student:\n"+
+    "  1. Complete Sections 1–2 and book the progress meeting with the student"+(cc.length?" and the associate supervisor":"")+".\n"+
+    "  2. At the meeting, share your screen and complete Section 3 together. Where views differ, tick “views differ” and note both views in the comment.\n"+
+    "  3. Lock Section 3 (you confirm the meeting date there). The student signs from their own link — the report shows it, so you can paste it into the meeting chat — and you each sign in the hub.\n"+
+    "  4. Submit the report to the Research Office.\n\n"+
+    "Your students are being sent their own links separately.\n\nThank you,\nResearch Office",
+    cc.join(","));
+}
+/* To all of one principal supervisor's students in a single email. Their
+   addresses go in Bcc so they don't see one another's; the principal
+   supervisor is copied. Each student's link still asks for their own ID. */
+function prEmailGroupStudents(sem,g){
+  const bcc=prUniq(g.items.map(x=>x.st.email||x.rv.studentEmail));
+  if(!bcc.length){ toast("No student email addresses are on file for "+g.name+"'s students.",true); return; }
+  const cc=prUniq(emailsOf(g.P));
+  const missing=g.items.filter(x=>!(x.st.email||x.rv.studentEmail)).map(x=>x.st.name);
+  openEmail("","Your MRes Thesis Progress Report — "+(sem?.label||"")+" (RES906)",
+    "Dear students,\n\nAt the end of Term 1 of your thesis year, you and your supervisory team complete the MRes Thesis Progress Report together. Your principal supervisor is "+g.name+".\n\n"+
+    "Find your name below and open YOUR link — each link is personal and asks for your own student ID. Please don't open anyone else's.\n\n"+
+    g.items.map(x=>"  • "+(x.st.name||"")+(prMeetBit(x.rv)?" ("+prMeetBit(x.rv)+")":"")+"\n    "+prLink(x.rv.code||x.rv.id)).join("\n\n")+"\n\n"+
+    "If a link doesn't open, go to the hub, choose Student lookup → “Open your progress report”, and type the code at the end of your link with your student ID.\n\n"+
+    "What happens:\n  1. Your principal supervisor completes Sections 1–2 and books a progress meeting with you.\n"+
+    "  2. Before the meeting you can add a few optional notes from your link — what has gone well, what is difficult, what support would help.\n"+
+    "  3. At the meeting you complete Section 3 together.\n  4. You then sign Section 4 from your link.\n\nKind regards,\nResearch Office",
+    cc.join(","),bcc.join(","));
+  if(missing.length) toast("No email on file for "+missing.join(", ")+" — send their link from their row instead.",true);
+}
+/* The links, as an Excel workbook: one band per principal supervisor, and
+   a flat list for a mail merge. */
+function prLinksXlsx(sem,students,reviews){
+  const groups=prGroups(students,reviews);
+  if(!groups.length){ toast("Generate the reports first.",true); return; }
+  const head=["Principal supervisor","Principal supervisor email","Associate supervisor","Associate supervisor email","Student","Student ID","Student email",
+    "Student's link (personal)","Student's code","Supervisors' link","Status","Progress meeting"];
+  const rowOf=(g,x)=>{ const c=x.rv.code||x.rv.id;
+    return [g.name,emailsOf(g.P).join("; "),x.C?.name||x.coName||"",emailsOf(x.C).join("; "),x.st.name||"",x.st.sid||"",x.st.email||x.rv.studentEmail||"",
+      prLink(c),apFmt(c),prStaffLink(c),PR_STATUS[prStatusKey(x.rv)].label,prMeetBit(x.rv)]; };
+  const widths=[22,30,22,30,24,12,28,48,18,48,22,30];
+  const cap=(t,n)=>({cells:[t].concat(Array(n-1).fill("")),s:4,h:22});
+  const sub={cells:[(sem?.label||"")+"  ·  exported "+todayLabel()+"  ·  student links are personal — send each student only their own"]};
+  const grouped=[cap("Thesis progress report links — by principal supervisor",head.length),sub,{cells:head,s:1,h:32}];
+  groups.forEach(g=>{
+    const assoc=prUniq(g.items.map(x=>x.C?.name||x.coName));
+    grouped.push({cells:[g.name+"  —  "+g.items.length+" student"+(g.items.length===1?"":"s")+(assoc.length?"  ·  associate supervisors: "+assoc.join(", "):"")].concat(Array(head.length-1).fill("")),s:3,h:20});
+    g.items.forEach(x=>grouped.push({cells:rowOf(g,x),s:2}));
+  });
+  const flat=groups.flatMap(g=>g.items.map(x=>rowOf(g,x)));
+  const emails=groups.map(g=>{
+    const assoc=prUniq(g.items.flatMap(x=>emailsOf(x.C))), st=prUniq(g.items.map(x=>x.st.email||x.rv.studentEmail));
+    return [g.name,emailsOf(g.P).join("; "),assoc.join("; "),g.items.map(x=>x.st.name).join("; "),st.join("; ")]; });
+  saveBlob(xlsxBlob([
+    {name:"By principal supervisor",widths,freezeAt:3,rows:grouped},
+    {name:"All links",widths,freezeAt:3,filter:"A3:"+colLetter(head.length-1)+(flat.length+3),
+      rows:[cap("Thesis progress report links — one row per student (for a mail merge)",head.length),sub,{cells:head,s:1,h:32},...flat.map(r=>({cells:r,s:2}))]},
+    {name:"Email groups",widths:[24,32,44,44,52],freezeAt:3,
+      rows:[cap("One email per principal supervisor",5),{cells:["To the supervisors: principal in To, associates in Cc.  To the students: students in Bcc, principal in Cc."]},
+        {cells:["Principal supervisor","To (principal)","Cc (associate supervisors)","Students","Students' emails (Bcc)"],s:1,h:32},...emails.map(r=>({cells:r,s:2}))]}]),
+    txSafeName("Progress report links - "+(sem?.label||""))+".xlsx");
+  toast("Excel file downloaded — one band per principal supervisor.");
 }
 /* Open a report straight from the supervisors' link, after signing in. */
 async function prStaffLinkPrep(){
@@ -29452,23 +29529,36 @@ async function viewProgress(v){
     const noP=students.filter(st=>!rvOf(st)&&!st.principalUid);
     const lag=students.filter(st=>["draft","signing","signed"].includes(prStatusKey(rvOf(st))));
     const P=[...new Set(lag.map(st=>st.principalUid).filter(Boolean))].map(staffById).filter(Boolean);
+    const groups=prGroups(students,reviews);
+    const gl=el("div",{class:"pr-groups"});
+    groups.forEach(g=>{
+      const assoc=prUniq(g.items.map(x=>x.C?.name||x.coName));
+      gl.append(el("div",{class:"pr-group"},
+        el("div",{style:"min-width:0;flex:1"},el("b",{},g.name),
+          el("div",{class:"muted",style:"font-size:12.5px"},g.items.length+" student"+(g.items.length===1?"":"s")+": "+g.items.map(x=>x.st.name).join(", ")),
+          el("div",{class:"muted",style:"font-size:12.5px"},assoc.length?"Associate supervisors (in copy): "+assoc.join(", "):"No associate supervisors")),
+        el("div",{class:"row",style:"gap:6px;flex-wrap:wrap;justify-content:flex-end"},
+          el("button",{class:"btn xs",title:"To "+g.name+", associate supervisors in copy — every student's report link",onclick:()=>prEmailGroupSupervisors(sem,g)},"✉ Supervisors"),
+          el("button",{class:"btn xs ghost",title:"One email to all "+g.name+"'s students (Bcc), principal supervisor in copy",onclick:()=>prEmailGroupStudents(sem,g)},"✉ Students"))));
+    });
     v.append(el("div",{class:"card tx-card"},
       el("div",{class:"tx-cardh"},el("h3",{},"Generate and send"),el("span",{class:"muted",style:"font-size:12.5px"},reviews.filter(r=>!prLegacy(r)).length+" of "+students.length+" generated")),
-      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Generate the reports, then send each student their private link and each supervisory team theirs — from the buttons on each row, or download every link at once for a mail merge."+
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Generate the reports, then send the links — one email per principal supervisor: to the supervisors (the principal, with their students' associate supervisors in copy) and to the students (all that supervisor's students together, in Bcc). Or download every link as an Excel file."+
         (noP.length?" "+noP.length+" student"+(noP.length===1?" has":"s have")+" no principal supervisor yet and can't be generated.":"")),
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},
         missing.length?el("button",{class:"btn sm",onclick:async e=>{
           e.target.disabled=true; let n=0;
           for(const st of missing){ try{ if(await prGenerate(st,true)) n++; }catch(err){ console.warn(err); } }
           toast(n+" report"+(n===1?"":"s")+" generated. Send the links next."); viewProgress(v); }},"Generate "+missing.length+" report"+(missing.length===1?"":"s")):"",
-        el("button",{class:"btn ghost sm",onclick:()=>prLinksCsv(sem,students,reviews)},"⤓ All links (CSV)"),
+        el("button",{class:"btn ghost sm",onclick:()=>prLinksXlsx(sem,students,reviews)},"⤓ All links (Excel)"),
         el("button",{class:"btn ghost sm",onclick:()=>prNotifyOpen(semOf(S.activeSem),students)},"✉ Email all supervisors the instructions"),
         P.length?el("button",{class:"btn ghost sm",onclick:()=>openEmail("",
           "Reminder: MRes Thesis Progress Reports — "+(sem?.label||""),
           "Dear colleagues,\n\nA reminder that the MRes Thesis Progress Report for each of your RES906 students"+(txWin(sem,"progress").closesAt?" is due by "+cocDT(txWin(sem,"progress").closesAt):" is due this term")+". "+
           "Please sign in to the MRes Supervision Hub, open RES906 Research Thesis → Progress reports, and take each report to the next step.\n\n"+
           "Reports not yet submitted:\n"+lag.map(st=>"  • "+(st.name||"")+" ("+(st.sid||"")+") — "+(st.principalName||"")+" — "+PR_STATUS[prStatusKey(rvOf(st))]?.label).join("\n")+"\n\n"+apHubUrl()+"\n\nThank you,\nResearch Office",
-          "",P.flatMap(emailsOf).join(","))},"✉ Remind "+P.length+" supervisor"+(P.length===1?"":"s")):"")));
+          "",P.flatMap(emailsOf).join(","))},"✉ Remind "+P.length+" supervisor"+(P.length===1?"":"s")):""),
+      groups.length?el("div",{class:"tx-lab",style:"margin-top:14px"},"Send the links, by principal supervisor"):"",gl));
   }
 
   if(!students.length){
