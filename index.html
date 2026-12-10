@@ -11627,8 +11627,12 @@ async function studentLookup(sid,remember){
        that live on a semester document are read through it, so fill it
        before drawing anything that consults one. */
     S.semesters=sems;
+    /* a student record left behind by a semester the office has deleted is
+       not shown: it has no semester to show it in */
+    const live=matches.filter(m=>sems.some(x=>x.id===m.semesterId));
+    if(!live.length){ toast("You aren't enrolled in a current semester. Please contact the Research Office.",true); return; }
     document.body.innerHTML="";
-    await renderStudentView(canonical,matches,sems);
+    await renderStudentView(canonical,live,sems);
   }catch(e){
     console.error("student lookup failed",e);
     // If the view was partially cleared, restore a usable screen.
@@ -11840,6 +11844,7 @@ function renderApp(){
   showAppealBanner();
   txStaffLinkNotice();
   showExamBanner();
+  showProgressBanner();
 }
 
 /* Unread count on the Messages tab, refreshed after any note action. */
@@ -18661,7 +18666,8 @@ async function renderStudentView(sid,enrolments,sems){
     const d=data[st.i], unread=unreadOf(d);
     const thesis=isThesisSem(d.sem);
     if(thesis&&st.tab==="coc") st.tab="exam"; else if(!thesis&&st.tab==="exam") st.tab="coc";
-    const T=[["home","Overview","home"],["meet","Meetings","cal"],thesis?["exam","Thesis examination","award"]:["coc","My CoC","award"],["msg","Messages","msg"]];
+    if(!thesis&&st.tab==="prog") st.tab="home";
+    const T=[["home","Overview","home"],["meet","Meetings","cal"],...(thesis?[["prog","Progress report","check"],["exam","Thesis examination","award"]]:[["coc","My CoC","award"]]),["msg","Messages","msg"]];
     tabsNode.replaceChildren(...T.map(([k,lbl,ic])=>{
       const b=el("button",{class:st.tab===k?"on":"",role:"tab","aria-selected":String(st.tab===k),onclick:()=>go(k)},
         spIcon(ic,16),lbl);
@@ -18677,6 +18683,7 @@ async function renderStudentView(sid,enrolments,sems){
     if(st.tab==="home") homePanel(d);
     else if(st.tab==="meet") meetPanel(d);
     else if(st.tab==="exam") examPanel(d);
+    else if(st.tab==="prog") panelNode.append(prPortalCard(d.en,{full:true}));
     else if(st.tab==="coc") cocPanel(d);
     else msgPanel(d);
   }
@@ -18749,7 +18756,7 @@ async function renderStudentView(sid,enrolments,sems){
     if(al.length) panelNode.append(el("div",{class:"sp-alerts"},...al));
 
     const grid=el("div",{class:"sp-grid"});
-    grid.append(nextConsultTile(d), isThesisSem(d.sem)?"":nextClassTile(d), isThesisSem(d.sem)?examTile(d):cocTile(d));
+    grid.append(nextConsultTile(d), isThesisSem(d.sem)?prPortalCard(d.en,{tile:true,go:()=>go("prog")}):nextClassTile(d), isThesisSem(d.sem)?examTile(d):cocTile(d));
     panelNode.append(el("div",{},el("div",{class:"sp-label"},"Next up"),grid));
 
     panelNode.append(agendaCard(d));
@@ -29395,24 +29402,22 @@ function prEmailGroupSupervisors(sem,g){
     "Your students are being sent their own links separately.\n\nThank you,\nResearch Office",
     cc.join(","));
 }
-/* To all of one principal supervisor's students in a single email. Their
-   addresses go in Bcc so they don't see one another's; the principal
-   supervisor is copied. Each student's link still asks for their own ID. */
+/* One principal supervisor's students: each gets their own email with
+   only their own link — a student never sees another student's code. */
 function prEmailGroupStudents(sem,g){
-  const bcc=prUniq(g.items.map(x=>x.st.email||x.rv.studentEmail));
-  if(!bcc.length){ toast("No student email addresses are on file for "+g.name+"'s students.",true); return; }
-  const cc=prUniq(emailsOf(g.P));
-  const missing=g.items.filter(x=>!(x.st.email||x.rv.studentEmail)).map(x=>x.st.name);
-  openEmail("","Your MRes Thesis Progress Report — "+(sem?.label||"")+" (RES906)",
-    "Dear students,\n\nAt the end of Term 1 of your thesis year, you and your supervisory team complete the MRes Thesis Progress Report together. Your principal supervisor is "+g.name+".\n\n"+
-    "Find your name below and open YOUR link — each link is personal and asks for your own student ID. Please don't open anyone else's.\n\n"+
-    g.items.map(x=>"  • "+(x.st.name||"")+(prMeetBit(x.rv)?" ("+prMeetBit(x.rv)+")":"")+"\n    "+prLink(x.rv.code||x.rv.id)).join("\n\n")+"\n\n"+
-    "If a link doesn't open, go to the hub, choose Student lookup → “Open your progress report”, and type the code at the end of your link with your student ID.\n\n"+
-    "What happens:\n  1. Your principal supervisor completes Sections 1–2 and books a progress meeting with you.\n"+
-    "  2. Before the meeting you can add a few optional notes from your link — what has gone well, what is difficult, what support would help.\n"+
-    "  3. At the meeting you complete Section 3 together.\n  4. You then sign Section 4 from your link.\n\nKind regards,\nResearch Office",
-    cc.join(","),bcc.join(","));
-  if(missing.length) toast("No email on file for "+missing.join(", ")+" — send their link from their row instead.",true);
+  const sent=new Set();
+  const list=el("div",{style:"display:grid;gap:6px"});
+  const paint=()=>list.replaceChildren(...g.items.map(x=>{
+    const em=x.st.email||x.rv.studentEmail;
+    return el("div",{class:"pr-group"},
+      el("div",{style:"min-width:0;flex:1"},el("b",{},x.st.name||""),el("div",{class:"muted",style:"font-size:12.5px"},em||"No email on file")),
+      sent.has(x.rv.id)?el("span",{class:"pill approved"},"Email opened"):"",
+      el("button",{class:"btn xs"+(sent.has(x.rv.id)?" ghost":""),disabled:em?null:"disabled",onclick:()=>{ prEmailStudent(x.rv,"links"); sent.add(x.rv.id); paint(); }},"✉ Email "+String(x.st.name||"").split(/\s+/)[0]));
+  }));
+  paint();
+  modal(g.name+"’s students",el("div",{},
+    el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Each student gets their own email with only their own link, so nobody sees another student’s code. "+g.name+" is copied on each one. Open them one at a time and press Send in your mail app."),list),
+    async()=>true,"Done");
 }
 /* The links, as an Excel workbook: one band per principal supervisor, and
    a flat list for a mail merge. */
@@ -29442,10 +29447,73 @@ function prLinksXlsx(sem,students,reviews){
     {name:"All links",widths,freezeAt:3,filter:"A3:"+colLetter(head.length-1)+(flat.length+3),
       rows:[cap("Thesis progress report links — one row per student (for a mail merge)",head.length),sub,{cells:head,s:1,h:32},...flat.map(r=>({cells:r,s:2}))]},
     {name:"Email groups",widths:[24,32,44,44,52],freezeAt:3,
-      rows:[cap("One email per principal supervisor",5),{cells:["To the supervisors: principal in To, associates in Cc.  To the students: students in Bcc, principal in Cc."]},
-        {cells:["Principal supervisor","To (principal)","Cc (associate supervisors)","Students","Students' emails (Bcc)"],s:1,h:32},...emails.map(r=>({cells:r,s:2}))]}]),
+      rows:[cap("One email per principal supervisor",5),{cells:["To the supervisors: one email — principal in To, associates in Cc.  To the students: one email EACH, with only their own link (see the other sheets)."]},
+        {cells:["Principal supervisor","To (principal)","Cc (associate supervisors)","Students","Students' emails (send individually)"],s:1,h:32},...emails.map(r=>({cells:r,s:2}))]}]),
     txSafeName("Progress report links - "+(sem?.label||""))+".xlsx");
   toast("Excel file downloaded — one band per principal supervisor.");
+}
+/* The student's codes, remembered on this device once they have opened
+   their report, so the portal can show it straight away next time. */
+const prCodeKey=sid=>"sh-pr:"+normSid(sid);
+function prRememberCode(rv){ try{ const k=prCodeKey(rv.sid), m=JSON.parse(window.localStorage.getItem(k)||"{}"); m[rv.semesterId]=rv.code||rv.id; window.localStorage.setItem(k,JSON.stringify(m)); }catch(e){} }
+function prRememberedCode(sid,semId){ try{ return (JSON.parse(window.localStorage.getItem(prCodeKey(sid))||"{}"))[semId]||""; }catch(e){ return ""; } }
+function prForgetCode(sid,semId){ try{ const k=prCodeKey(sid), m=JSON.parse(window.localStorage.getItem(k)||"{}"); delete m[semId]; window.localStorage.setItem(k,JSON.stringify(m)); }catch(e){} }
+/* The student portal's card (and tab): the report, behind the code from
+   the student's own email. en = the student's record for this semester. */
+function prPortalCard(en,opts={}){
+  const card=el("section",{class:"sp-card"+(opts.tile?" sp-tile":"")});
+  const head=opts.tile?el("div",{class:"sp-label",style:"margin:0"},spIcon("check",14),"Thesis progress report")
+    :el("div",{class:"tx-cardh"},el("h3",{style:"margin:0"},"Thesis progress report"));
+  const open=async(code)=>{ await prOpenStudent(code,en.sid,{fromPortal:true}); };
+  function askCode(note){
+    const inp=el("input",{placeholder:"Code from your email","aria-label":"Your progress report code",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",style:"letter-spacing:1px"});
+    const go=el("button",{class:"btn sm",onclick:async()=>{ go.disabled=true; await open(inp.value); go.disabled=false; }},"Open");
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter") go.click(); });
+    card.replaceChildren(head,
+      el("p",{class:opts.tile?"sp-empty":"muted",style:"margin:8px 0 10px;font-size:13px"},note||"Your supervisors complete this with you at your Term 1 progress meeting. Open it with the code in the email the Research Office sent you."),
+      el("div",{class:"row",style:"gap:8px;flex-wrap:nowrap"},inp,go),
+      el("p",{class:"muted",style:"margin:8px 0 0;font-size:12px"},"Your code is personal. Once you have opened your report on this device, you won’t be asked again."));
+  }
+  const code=prRememberedCode(en.sid,en.semesterId);
+  if(!code){ askCode(); return card; }
+  card.append(head,el("div",{class:"muted ui",style:"margin-top:8px"},"Loading…"));
+  DB.get("progressReviews",code).then(rv=>{
+    if(!rv||normSid(rv.sid)!==normSid(en.sid)||rv.semesterId!==en.semesterId){ prForgetCode(en.sid,en.semesterId); askCode(); return; }
+    if(prLegacy(rv)){ askCode("Your report is being moved to the new form. Please check with your principal supervisor."); return; }
+    const k=prStatusKey(rv), mt=rv.meet||{};
+    const next={draft:mt.plannedAt?"Progress meeting "+prWhen(mt.plannedAt)+". You can add optional notes before it.":"Your principal supervisor will book your progress meeting. You can add optional notes now.",
+      signing:rv.signS?.img?"You have signed — your supervisors sign next.":"Section 3 is final — please read it and sign.",
+      signed:"Everyone has signed. Your principal supervisor submits it.",submitted:"With the Research Office.",closed:"Finalised by the Research Office."}[k]||"";
+    card.replaceChildren(head,
+      el("div",{class:opts.tile?"sp-big":"",style:"margin-top:8px"+(opts.tile?"":";font-weight:650")},PR_STATUS[k]?.label||""),
+      el("div",{class:opts.tile?"sp-small":"muted",style:"margin-top:6px"},next),
+      el("div",{class:"foot row",style:"gap:8px;margin-top:10px"},
+        el("button",{class:k==="signing"&&!rv.signS?.img?"btn sm":"btn ghost sm",onclick:()=>open(code)},k==="signing"&&!rv.signS?.img?"Open and sign":"Open my report"),
+        opts.tile&&opts.go?el("button",{class:"btn ghost sm",onclick:opts.go},"More"):""));
+  }).catch(()=>askCode());
+  return card;
+}
+/* Supervisors: reports waiting for them, on every screen. The office: reports
+   submitted and waiting for Section 5. */
+async function showProgressBanner(){
+  document.querySelectorAll(".pr-banner").forEach(n=>n.remove());
+  if(!S.uid||S.tab==="progress") return;
+  try{
+    const admin=S.role==="admin";
+    const rows=admin?(await DB.list("progressReviews",{status:"submitted"})).filter(r=>!prLegacy(r))
+      :(await DB.list("progressReviews",{memberUids:{$contains:S.uid}})).filter(r=>!prLegacy(r)&&semOf(r.semesterId)&&(
+        (r.principalUid===S.uid&&["draft","joint","signed"].includes(r.status))||
+        (r.status==="signing"&&((r.principalUid===S.uid&&!r.signP?.img)||(r.coUid===S.uid&&!r.signC?.img)))));
+    if(!rows.length||S.tab==="progress") return;
+    const what=r=>r.status==="signing"?"to sign":r.status==="signed"?"to submit":admin?"Section 5":"Sections 1–3";
+    const bar=noticeBar(admin?"blue":"amber",(admin?rows.length+" thesis progress report"+(rows.length===1?" is":"s are")+" waiting for Section 5: "
+        :rows.length+" thesis progress report"+(rows.length===1?" needs":"s need")+" you: ")+rows.map(r=>(r.name||"")+" ("+what(r)+")").join(", ")+".",
+      el("button",{class:"btn sm",onclick:()=>{ bar.remove(); const r=rows[0]; S.activeSem=r.semesterId; semRemember(r.semesterId); S.tab="progress"; S.prOpen=rows.length===1?(r.id||r.code):null; renderApp(); }},"Open"),
+      el("button",{class:"btn ghost sm",onclick:()=>bar.remove()},"Dismiss"));
+    bar.classList.add("pr-banner");
+    const main=document.querySelector("main"), view=document.getElementById("view");
+    if(main&&view) main.insertBefore(bar,view);
+  }catch(e){ /* rules not published yet: say nothing */ }
 }
 /* Open a report straight from the supervisors' link, after signing in. */
 async function prStaffLinkPrep(){
@@ -29499,6 +29567,7 @@ function prNotifyOpen(sem,students){
 async function viewProgress(v){
   const sem=activeSemester(), admin=S.role==="admin";
   v.innerHTML="";
+  document.querySelectorAll(".pr-banner").forEach(n=>n.remove());
   if(S.prOpen) return prEditor(v,S.prOpen);
   v.append(el("div",{class:"section-title"},el("div",{},
     el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Thesis progress reports"))));
@@ -29539,11 +29608,11 @@ async function viewProgress(v){
           el("div",{class:"muted",style:"font-size:12.5px"},assoc.length?"Associate supervisors (in copy): "+assoc.join(", "):"No associate supervisors")),
         el("div",{class:"row",style:"gap:6px;flex-wrap:wrap;justify-content:flex-end"},
           el("button",{class:"btn xs",title:"To "+g.name+", associate supervisors in copy — every student's report link",onclick:()=>prEmailGroupSupervisors(sem,g)},"✉ Supervisors"),
-          el("button",{class:"btn xs ghost",title:"One email to all "+g.name+"'s students (Bcc), principal supervisor in copy",onclick:()=>prEmailGroupStudents(sem,g)},"✉ Students"))));
+          el("button",{class:"btn xs ghost",title:"An email to each of "+g.name+"'s students, with only their own link",onclick:()=>prEmailGroupStudents(sem,g)},"✉ Students"))));
     });
     v.append(el("div",{class:"card tx-card"},
       el("div",{class:"tx-cardh"},el("h3",{},"Generate and send"),el("span",{class:"muted",style:"font-size:12.5px"},reviews.filter(r=>!prLegacy(r)).length+" of "+students.length+" generated")),
-      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Generate the reports, then send the links — one email per principal supervisor: to the supervisors (the principal, with their students' associate supervisors in copy) and to the students (all that supervisor's students together, in Bcc). Or download every link as an Excel file."+
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Generate the reports, then send the links by principal supervisor: one email to the supervisors (the principal, with their students' associate supervisors in copy) listing every student's report, and an email to each student with only their own link. Students and supervisors also find the report on their own dashboards. Or download every link as an Excel file."+
         (noP.length?" "+noP.length+" student"+(noP.length===1?" has":"s have")+" no principal supervisor yet and can't be generated.":"")),
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},
         missing.length?el("button",{class:"btn sm",onclick:async e=>{
@@ -30004,9 +30073,10 @@ function prEmailStudent(rv,why){
       "What happens:\n  1. Your principal supervisor completes Sections 1–2 and books a progress meeting with you.\n"+
       "  2. Before the meeting you can add a few optional notes from the link — what has gone well, what is difficult, what support would help.\n"+
       "  3. At the meeting you complete Section 3 together.\n  4. You then sign Section 4 from the same link.\n\n"+
-      prMeetText(rv)+"Please keep this link private.\n\nKind regards,\nResearch Office";
+      prMeetText(rv)+"You can also open the report from your student portal (Student lookup → your student ID → Progress report) with the code above.\n\n"+
+      "Please keep this link and code private.\n\nKind regards,\nResearch Office";
   }
-  openEmail(rv.studentEmail||"",subject,body,why==="links"?"":emailsOf(staffById(rv.coUid)).join(","));
+  openEmail(rv.studentEmail||"",subject,body,why==="links"?emailsOf(staffById(rv.principalUid)).join(","):emailsOf(staffById(rv.coUid)).join(","));
 }
 /* the supervisors' link, from the office */
 function prEmailSupervisors(rv){
@@ -30069,7 +30139,7 @@ function renderReviewGate(code,opts={}){
     el("p",{style:"margin-top:10px"},el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderLogin({mode:"student"}); }},"← Back to sign in")))),toastNode());
   setTimeout(()=>{ try{ (codeIn.value?sidIn:codeIn).focus(); }catch(e){} },60);
 }
-async function prOpenStudent(code,sid){
+async function prOpenStudent(code,sid,opts={}){
   const c=apNorm(code), s=txT(sid);
   if(c.length<8){ toast("Type the report code from your email.",true); return; }
   if(!s){ toast("Type your student ID.",true); return; }
@@ -30081,6 +30151,8 @@ async function prOpenStudent(code,sid){
   if(!rv||rv.kind!=="progress"||normSid(rv.sid)!==normSid(s)){
     const st=txGateFail(); toast(st.until&&st.until>Date.now()?"Too many attempts — try again in 10 minutes.":"That code and student ID don't match a progress report. Check both and try again.",true); return; }
   txGateSave({});
+  prRememberCode(rv);
+  if(opts.fromPortal) S.prFromPortal=rv.sid;
   if(prLegacy(rv)){ toast("This report is on the earlier form and is being moved to the new one — please check with your principal supervisor.",true); return; }
   S.studentSid=rv.sid; S.studentName=rv.name||"";
   { const sems=await semsP; if(sems) S.semesters=sems; }
@@ -30095,7 +30167,8 @@ function renderReviewStudent(rv0){
   const top=el("header",{class:"sp-top"},brandMark("mark"),
     el("div",{style:"min-width:0"},el("div",{class:"ttl"},"MRes Thesis Progress Report"),el("div",{class:"sub"},"MRes Supervision Hub")),
     el("div",{class:"acts"},saveLine,themeButton("btn ghost sm"),
-      el("button",{class:"btn ghost sm",onclick:async()=>{ await saveNow(); S.studentSid=null; renderLogin({mode:"student"}); }},"Leave")));
+      el("button",{class:"btn ghost sm",onclick:async()=>{ await saveNow(); clearInterval(follow); const back=S.prFromPortal; S.prFromPortal=null;
+        if(back) studentLookup(back); else { S.studentSid=null; renderLogin({mode:"student"}); } }},S.prFromPortal?"← My portal":"Leave")));
   const main=el("main",{class:"sp-main ap-main"});
   document.body.append(el("div",{class:"sp"},top,main),toastNode());
   let timer=0, follow=0, dirty=false;
