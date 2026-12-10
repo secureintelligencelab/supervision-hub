@@ -3249,6 +3249,18 @@
   .cx-out .code.ex-R4{background:var(--amber-soft);color:var(--amber-ink)}
   .cx-out .code.ex-R5{background:var(--clay-soft);color:var(--clay-ink)}
   .tx-how ol{margin-top:10px}
+  /* thesis progress report — the shared Section 3 */
+  .pr-stamp{font-size:12px;margin-top:6px}
+  .pr-differ{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding:10px;border-radius:10px;background:var(--amber-soft,#fff7e6)}
+  .pr-differ[hidden]{display:none}
+  @media (max-width:760px){ .pr-differ{grid-template-columns:1fr} }
+  .pr-flag{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:650;color:var(--amber-ink,#8a4b00)}
+  .pr-q .coc-chk{margin-top:8px}
+  .pr-plan-t td{vertical-align:top}
+  .pr-ch{white-space:nowrap;color:var(--ink-soft);font-size:13px}
+  .pr-ch input{display:inline-block;padding:4px 6px;margin:0 2px}
+  @keyframes prFlash{from{background:var(--accent-tint,#e6f4f1)}to{background:transparent}}
+  .pr-flash{animation:prFlash 2.4s ease-out}
 </style>
 </head>
 <body>
@@ -3618,7 +3630,8 @@ function seedDemo(){
   }
 
   /* RES906 demo (a thesis semester): three continuing students; Mei Lin's
-     progress review is with her (code R7KQ-2MXP-4TNA, ID 45003); Aisha
+     thesis progress report is open for Section 3 — she has drafted it and
+     the meeting is in two days (code R7KQ-2MXP-4TNA, ID 45003); Aisha
      Khan's thesis is under examination — the external examiner has
      reported (code E4XA-9KQM-2TPB, p.okafor@uts.edu.au) and Dr Novak,
      the internal examiner, is part-way through (E8MN-3QRT-6VWA). */
@@ -3639,22 +3652,28 @@ function seedDemo(){
         6:{held:true,studentAttended:true,coAttended:"yes",comment:""},7:{held:true,studentAttended:true,coAttended:"yes",comment:""}}};
     const ymd=n=>ymdOf(new Date(Date.now()+n*86400000));
     const st=(s,d)=>({s,d:d||""});
-    mem.progressReviews["R7KQ2MXP4TNA"]={kind:"progress",code:"R7KQ2MXP4TNA",semesterId:"y2-s1",studentDocId:"t2",sid:"45003",name:"Mei Lin",studentEmail:"mei@stu.edu",
+    const plan=new Date(Date.now()+2*86400000); plan.setHours(10,0,0,0);
+    const planIn=ymdOf(plan)+"T10:00";
+    mem.progressReviews["R7KQ2MXP4TNA"]={kind:"progress",form:2,code:"R7KQ2MXP4TNA",semesterId:"y2-s1",studentDocId:"t2",sid:"45003",name:"Mei Lin",studentEmail:"mei@stu.edu",
       principalUid:"supB",coUid:"supC",memberUids:["supB","supC"],
       sec1:{discipline:"Master of Research (Business)",commence:"2025-07-14",expected:"2026-12-18",mode:"ft",campus:"ACT",
         title:"Board diversity and ESG disclosure quality in ASX-listed mid-caps",
         team:{principal:{name:"Dr Jones",email:"b.jones@uni.edu",aff:"CIHE Australia"},co:{name:"Dr Patel",email:"c.patel@uni.edu",aff:"CIHE Australia"},other:{name:"",email:"",aff:""}}},
-      sec2:{st:{induct:st("done","2025-07-15"),proposal:st("done","2025-11-03"),coc:st("done","2026-09-18"),ethics:st("done","2026-02-20"),lit:st("done","2026-03-27"),
-        collect:st("done","2026-06-12"),analysis:st("pending"),writing:st("pending"),submit:st("pending")},
-        freq:"fortnightly",freqNote:"Six supervision meetings this semester, plus two writing check-ins by email."},
-      sec3:{q1:{v:"g",c:"Data collection finished on schedule; the panel model is specified and the first regressions are running."},
-        q2:{v:"vg",c:"Open and constructive. Mei comes prepared and follows up on feedback."},
-        q3:{v:"y",c:"Hand-collected ESG disclosure scores for 212 firms; abstract accepted for the AFAANZ doctoral symposium."},
-        q4:{v:"y",c:"Writing pace. We suggest the Academic Skills writing group and a weekly 1,000-word target."},
-        q5:{v:"on",c:"On track if the analysis chapter is drafted by week 8."},q6:{v:"n",c:""}},
-      coSec3:{q1:"Agree. The robustness checks in Chapter 4 need a little more thought.",q3:"The symposium acceptance is a real achievement.",q4:"",q2:"",q5:"",q6:""},
-      sec4:{},status:"withstudent",sharedAt:dayAgo(2),
-      history:[{at:dayAgo(9),by:"Dr Jones",what:"review started"},{at:dayAgo(2),by:"Dr Jones",what:"shared with the student"}],createdAt:dayAgo(9),updatedAt:dayAgo(2)};
+      sec2:{ms:{ethics:{s:"done"},lit:{s:"done"},collect:{s:"done"},analysis:{s:"prog"},writing:{s:"prog"},draft:{s:"not"}},chDone:"3",chTotal:"6",
+        writingNote:"Chapters 1–3 drafted and reviewed; Chapter 4 (results) in progress. Feedback on Chapter 3 returned in week 6.",
+        freq:"fortnightly",freqNote:"Six supervision meetings this term, plus two writing check-ins by email."},
+      meet:{approach:"before",plannedAt:planIn,mode:"online",link:"https://teams.microsoft.com/l/meetup/mei-progress",heldOn:"",att:{}},
+      sec3:{
+        q1:{v:"most",c:"Data collection finished on schedule; the panel model is specified and the first regressions are running.",by:"Mei Lin",role:"student",at:dayAgo(1.2)},
+        q2:{v:"part",c:"Feedback is helpful, but turnaround on chapter drafts has sometimes been three weeks.",differ:true,
+          sv:"I would like feedback on drafts within two weeks so I can keep to the plan.",tv:"",by:"Mei Lin",role:"student",at:dayAgo(1.1)},
+        q3:{v:"y",c:"Hand-collected ESG disclosure scores for 212 firms; abstract accepted for the AFAANZ doctoral symposium.",by:"Dr Jones",role:"principal",at:dayAgo(0.4)},
+        q4:{v:"y",c:"Writing pace. Mei will join the Academic Skills writing group and aim for 1,000 words a week.",by:"Mei Lin",role:"student",at:dayAgo(1)},
+        q5:{v:"",c:"",by:"",role:"",at:0},
+        q6:{rows:[{t:"Complete Chapter 4 (Results) draft",d:ymd(30)},{t:"Draft Chapter 5 (Discussion) and Chapter 6",d:ymd(55)},{t:"Full draft to supervisors",d:ymd(70)}],c:"",by:"Mei Lin",role:"student",at:dayAgo(1)}},
+      studentMeet:{held:"n",at:dayAgo(1)},studentReadyAt:dayAgo(0.9),office:{},
+      signS:null,signP:null,signC:null,status:"joint",openedAt:dayAgo(2),
+      history:[{at:dayAgo(9),by:"Dr Jones",what:"report started"},{at:dayAgo(2),by:"Dr Jones",what:"Section 3 opened — link sent to the student"}],createdAt:dayAgo(9),updatedAt:dayAgo(0.4)};
     const pre={name:"Aisha Khan",sid:"45001",discipline:"Master of Research (Information Technology)",
       title:"Federated learning for privacy-preserving intrusion detection in small enterprise networks",
       thesisLink:"https://cihe-my.sharepoint.com/:b:/g/personal/research_office/thesis-45001",submittedOn:ymd(-24),
@@ -11402,8 +11421,8 @@ function renderLogin(opts){
         el("p",{style:"margin-top:10px;font-size:13.5px"},"Appealing a Not Confirmed CoC outcome? ",
           el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderAppealGate("",{sid:sid.value.trim()}); }},"Open your appeal form"),
           el("span",{class:"muted"}," (needs the appeal code from your email).")),
-        el("p",{style:"margin-top:8px;font-size:13.5px"},"Asked to complete your RES906 progress review? ",
-          el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderReviewGate("",{sid:sid.value.trim()}); }},"Open your progress review"),
+        el("p",{style:"margin-top:8px;font-size:13.5px"},"Asked to complete your RES906 thesis progress report? ",
+          el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderReviewGate("",{sid:sid.value.trim()}); }},"Open your progress report"),
           el("span",{class:"muted"}," (needs the code from your supervisor's email)."))
       );
     }
@@ -11736,7 +11755,7 @@ function renderApp(){
        A panel member (whose only screens are CoC) keeps them. */
     if(S.role!=="panellist"){
       const i=GROUPS.findIndex(g=>g[0]==="Confirmation of Candidature");
-      if(i>=0) GROUPS[i]=["RES906 Research Thesis",[["progress","Progress reviews","clipboard"],["thesissub","Thesis submission","check"],
+      if(i>=0) GROUPS[i]=["RES906 Research Thesis",[["progress","Progress reports","clipboard"],["thesissub","Thesis submission","check"],
         ["thesisexam",S.role==="admin"?"Thesis examination":"Theses I examine","award"]]];
     }else GROUPS.push(["RES906 Research Thesis",[["thesisexam","Theses I examine","award"]]]);
   }
@@ -28540,11 +28559,13 @@ function helpSettingsCard(){
    Confirmation of Candidature. It has two pieces of paperwork instead,
    and both now run in the hub:
 
-     • the MRes PROGRESS REVIEW FORM, once per student per semester —
-       the supervisors complete Sections 1–3, the associate supervisor
-       adds their insights, the student completes Section 4 from a link,
-       everyone e-signs Section 5, and the hub builds the CIHE Word form
-       and keeps the signed copy in its document archive;
+     • the MRes THESIS PROGRESS REPORT (approved form v1.1), once per
+       student at the end of Term 1 of the thesis year — the principal
+       supervisor completes Sections 1–2 and books the meeting, the student
+       and both supervisors complete Section 3 together (the student from
+       a link), everyone e-signs Section 4, the principal supervisor
+       submits it and the office completes Section 5; the hub builds the
+       CIHE Word form and keeps the signed copies in its document archive;
      • the THESIS EXAMINATION — the office appoints internal and external
        examiners, each gets a private link (no login needed; an internal
        examiner can also use their hub login), completes the online
@@ -28552,24 +28573,33 @@ function helpSettingsCard(){
        and archives every report as a Word form.
 
    Five collections, all new:
-     progressReviews/{code}  one review. The document id IS the code in the
+     progressReviews/{code}  one report. The document id IS the code in the
         student's link, so — like appealPortal — anyone holding the code
         may fetch it (get, never list). Staff list theirs through the flat
         memberUids array (principal + associate supervisor).
-        {kind:'progress', code, semesterId, studentDocId, sid, name,
+        {kind:'progress', form:2, code, semesterId, studentDocId, sid, name,
          studentEmail, principalUid, coUid, memberUids:[uid],
          sec1:{discipline, commence, expected, mode:'ft'|'pt', campus,
                title, team:{principal|co|other:{name,email,aff}}},
-         sec2:{st:{<stage>:{s:'done'|'pending'|'na', d:'YYYY-MM-DD'}},
+         sec2:{ms:{<milestone>:{s:'done'|'prog'|'not'|'na'}},
+               chDone, chTotal, writingNote,
                freq:'weekly'|'fortnightly'|'other', freqNote},
-         sec3:{q1..q6:{v,c}}          // the team (principal supervisor)
-         coSec3:{q1..q6:''}           // the associate supervisor's insights
-         sec4:{q1..q6:{v,c}}          // the student
-         signP, signC, signS:{name,img,at},
-         status:'draft'|'withstudent'|'studentdone'|'complete',
-         sharedAt, studentDoneAt, completedAt, archiveId, archivedAt,
-         sentAt, received, receivedAt, receivedBy, history, createdAt,
-         updatedAt}
+         meet:{approach:'during'|'before', plannedAt, mode, link,
+               heldOn:'YYYY-MM-DD', att:{S,P,C:bool}},
+         sec3:{q1..q6:{v, c, differ, sv, tv, rows:[{t,d}] (q6),
+                       by, role, at}}     // ONE shared set of answers
+         studentMeet:{held:'y'|'n', on, at}, studentReadyAt,
+         signS, signP, signC:{name,img,at},
+         office:{receivedOn, complete, returnedOn, differ, outcome,
+                 actions, followUp, reviewedBy, sign, recorded,
+                 recordedOn}                // Section 5, office only
+         status:'draft'|'joint'|'signing'|'signed'|'submitted'|'closed',
+         extendTo (ms, office), returnNote, openedAt, lockedAt, signedAt,
+         submittedAt, submittedBy, closedAt, archiveId, archivedAt,
+         sentAt, history, createdAt, updatedAt}
+        A record without form:2 was started on the earlier MRes Progress
+        Review Form (sec3/coSec3/sec4, status withstudent/studentdone/
+        complete); it stays readable and can be moved to the approved form.
      thesisExams/{studentDocId}  the office's record of one examination
         (admin only): candidate and thesis details, the examiners
         appointed, the decision and the amendments.
@@ -28617,7 +28647,9 @@ const TX_RULES=[
 "//   progressReviews/{code}  the review. The id IS the code in the student's",
 "//     link: anyone may fetch a document they can name, nobody signed out may",
 "//     ask what exists. The supervisors (memberUids) edit it; the student,",
-"//     signed out, may write only Section 4, their signature and the status.",
+"//     signed out, may write only Section 3 (while it is open), their meeting",
+"//     answer and, once Section 3 is locked, their signature. The office",
+"//     alone writes Section 5 and any extension.",
 "//   thesisExams/{id}  the office's examination record. Office only.",
 "//   examPortal/{code}  one examiner's report. Fetched by code; an internal",
 "//     examiner lists their own through uid. The examiner writes only the",
@@ -28637,6 +28669,12 @@ const TX_RULES=[
 "    && (c == 0 || request.time.toMillis() < c);",
 "}",
 "",
+"// One report may be kept open past the closing time by the office (extendTo, ms).",
+"function progressOpen(r) {",
+"  return res906Open(r.semesterId, 'progress')",
+"    || request.time.toMillis() < r.get('extendTo', 0);",
+"}",
+"",
 "match /progressReviews/{code} {",
 "  allow get: if true;",
 "  allow list: if isAdmin()",
@@ -28651,18 +28689,31 @@ const TX_RULES=[
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids",
 "        && request.resource.data.diff(resource.data).affectedKeys()",
 "             .hasOnly(['archiveId', 'archivedAt', 'sentAt', 'history', 'updatedAt']))",
-"    // the supervisors, while the window is open: everything except whose review it is",
+"    // the supervisors, while it is open and until it is submitted: everything",
+"    // except whose report it is, Section 5 and the office's extension.",
+"    // Only the principal supervisor submits.",
 "    || (isSignedIn() && request.auth.uid in resource.data.memberUids",
-"        && res906Open(resource.data.semesterId, 'progress')",
+"        && progressOpen(resource.data)",
+"        // (withstudent / studentdone / complete: a report on the earlier form,",
+"        //  which the principal supervisor may move to the approved form)",
+"        && resource.data.get('status', 'draft') in ['draft', 'joint', 'signing', 'signed',",
+"                                                    'withstudent', 'studentdone', 'complete']",
+"        && request.resource.data.get('status', 'draft') in ['draft', 'joint', 'signing', 'signed', 'submitted']",
+"        && (request.resource.data.get('status', 'draft') != 'submitted' || resource.data.principalUid == request.auth.uid)",
 "        && !request.resource.data.diff(resource.data).affectedKeys()",
-"             .hasAny(['code', 'studentDocId', 'semesterId', 'sid', 'memberUids',",
-"                      'principalUid', 'coUid', 'received', 'receivedAt', 'receivedBy']))",
-"    // the student, signed out, holding the code",
-"    || (resource.data.status in ['withstudent', 'studentdone']",
-"        && res906Open(resource.data.semesterId, 'progress')",
-"        && request.resource.data.status in ['withstudent', 'studentdone', 'complete']",
+"             .hasAny(['code', 'studentDocId', 'semesterId', 'sid', 'memberUids', 'principalUid', 'coUid',",
+"                      'office', 'extendTo', 'closedAt']))",
+"    // the student, signed out, holding the code: Section 3 and their meeting",
+"    // answer while Section 3 is open ...",
+"    || (resource.data.status == 'joint' && progressOpen(resource.data)",
+"        && request.resource.data.status == 'joint'",
 "        && request.resource.data.diff(resource.data).affectedKeys()",
-"             .hasOnly(['sec4', 'signS', 'status', 'studentDoneAt', 'completedAt', 'updatedAt']));",
+"             .hasOnly(['sec3', 'studentMeet', 'studentReadyAt', 'updatedAt']))",
+"    // ... and their own signature once it is locked",
+"    || (resource.data.status == 'signing' && progressOpen(resource.data)",
+"        && request.resource.data.status in ['signing', 'signed']",
+"        && request.resource.data.diff(resource.data).affectedKeys()",
+"             .hasOnly(['signS', 'status', 'signedAt', 'updatedAt']));",
 "}",
 "",
 "// thesisCerts/{studentDocId}: the supervisory panel's thesis submission —",
@@ -28735,7 +28786,7 @@ function txRuleHelp(err,what){
     el("h3",{style:"margin:0 0 6px"},(what||"This screen")+" can't be loaded yet"),
     el("p",{class:"muted",style:"margin:0 0 10px"},"Firestore reported: "+(err?.message||"unknown error")),
     el("p",{style:"margin:0 0 8px;font-size:14px"},
-      "Progress reviews, thesis submission, the thesis examination and the document archive use five new collections: progressReviews, thesisCerts, thesisExams, examPortal and docArchive. "+
+      "Progress reports, thesis submission, the thesis examination and the document archive use five new collections: progressReviews, thesisCerts, thesisExams, examPortal and docArchive. "+
       "Anything the security rules don't mention is denied, so add these under Firestore Database → Rules and publish."),
     el("pre",{style:"white-space:pre-wrap;background:rgba(127,127,127,.1);padding:12px;border-radius:8px;font-size:12px;margin:0 0 10px;max-height:320px;overflow:auto"},TX_RULES),
     el("div",{class:"row",style:"gap:8px"},
@@ -28980,7 +29031,7 @@ function archiveCard(refId,opts={}){
    the office always can. The database rules check the same times, so a
    closed window can't be got round from another browser.
    ============================================================ */
-const TX_WIN={progress:"Progress reviews",submission:"Thesis submission",exam:"Thesis examination"};
+const TX_WIN={progress:"Thesis progress reports",submission:"Thesis submission",exam:"Thesis examination"};
 const txWin=(sem,k)=>sem?.res906?.[k]||{};
 function txWinState(sem,k){
   const w=txWin(sem,k), now=Date.now();
@@ -29021,11 +29072,11 @@ function txWindowCard(k,onSaved,extra){
   return el("div",{class:"card tx-card tx-win"},
     el("div",{class:"tx-cardh"},el("h3",{},"Opening and closing time — "+TX_WIN[k]),txWinPill(sem,k)),
     el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},txWinText(sem,k)+". "+
-      (k==="progress"?"Supervisors start, complete, share and sign reviews, and students complete Section 4 and sign, only while it is open.":
+      (k==="progress"?"Principal supervisors can start reports from the opening time. Sections 1–2, the joint Section 3 (students included), the signatures and the submission to the Research Office are all possible only until the closing time — so set it to the submission deadline. You can extend a single report from inside it.":
        k==="submission"?"Supervisors record the pre-submission Viva Voce, sign the certification, nominate examiners and submit only while it is open.":
        "Examiners declare, write, sign and submit their reports only while it is open. Each examiner's own six-week due date still applies.")+" The office can always make changes."),
     el("div",{class:"row",style:"gap:12px;align-items:flex-end"},
-      el("div",{class:"field"},el("label",{},"Opens"),o),el("div",{class:"field"},el("label",{},"Closes"),c),
+      el("div",{class:"field"},el("label",{},k==="progress"?"Opens — supervisors can start":"Opens"),o),el("div",{class:"field"},el("label",{},k==="progress"?"Closes — submission deadline":"Closes"),c),
       el("button",{class:"btn sm",onclick:()=>save(ms(o),ms(c))},"Save times"),
       el("button",{class:"btn ghost sm",onclick:()=>save(0,0)},"Remove the window"),
       el("button",{class:"btn ghost sm",onclick:()=>save(txWin(sem,k).opensAt||0,Date.now())},"Close now"),
@@ -29035,79 +29086,140 @@ function txWindowCard(k,onSaved,extra){
 
 
 /* ============================================================
-   19A. MRes PROGRESS REVIEW FORM (RES906)
-   The CIHE "MRes Progress Review Form", in the order its own
-   instructions give: the principal supervisor completes Sections 1–3
-   and asks the associate supervisor to add their insights; the team
-   shares the form with the student, who completes Section 4; they meet,
-   and all three sign Section 5; the form goes to the Research Office.
+   19A. MRes THESIS PROGRESS REPORT (RES906) — the approved CIHE form (v1.1)
+   Completed once, at the end of Term 1 of Year 2 (the thesis year), so
+   that any issues can be addressed before thesis submission. In the hub:
+     1. the principal supervisor completes Sections 1–2 and books the
+        progress meeting (date, mode and how Section 3 will be done);
+     2. the report opens to the student. Section 3 is ONE shared set of
+        answers: the student can draft it from their link before the
+        meeting, or everyone fills it in together during the meeting.
+        The principal and associate supervisors can edit every answer;
+        each answer shows who changed it last, and where views differ the
+        student's and the team's views are both recorded;
+     3. the principal supervisor confirms the meeting was held and locks
+        Section 3; the student (from the link) and the supervisors e-sign
+        Section 4;
+     4. the principal supervisor submits it to the Research Office;
+     5. the office completes Section 5 (Office use only) and finalises it,
+        or returns it to the supervisor.
+   The office sets the opening and closing times, and can extend a single
+   report. Reports started on the earlier "MRes Progress Review Form"
+   (no `form` field) stay readable and downloadable as they were.
    ============================================================ */
+const PR_FORM=2;
 const PR_DISC=["Master of Research (Information Technology)","Master of Research (Business)","Master of Research (Accounting)"];
-const PR_STAGES=[
-  {k:"induct",n:"2.1",t:"MRes Student Induction"},
-  {k:"proposal",n:"2.2",t:"Research Proposal"},
-  {k:"coc",n:"2.3",t:"Confirmation of Candidature (CoC)"},
-  {k:"ethics",n:"2.4",t:"Ethics Application or Request for Exemption (if required)",na:true},
-  {k:"lit",n:"2.5",t:"Literature Review"},
-  {k:"collect",n:"2.6",t:"Data Collection"},
-  {k:"analysis",n:"2.7",t:"Data Analysis"},
-  {k:"writing",n:"2.8",t:"Thesis Writing"},
-  {k:"submit",n:"2.9",t:"Thesis Submission"}];
+const PR_MSV=[["done","Done"],["prog","In progress"],["not","Not started"]];
+const PR_MS=[
+  {k:"ethics",n:"2.1",t:"Ethics approval or Exemption from ethics review",na:true},
+  {k:"lit",n:"2.2",t:"Literature Review chapter"},
+  {k:"collect",n:"2.3",t:"Data Collection"},
+  {k:"analysis",n:"2.4",t:"Data Analysis"},
+  {k:"writing",n:"2.5",t:"Thesis Writing",chapters:true},
+  {k:"draft",n:"2.6",t:"Full draft to supervisors / Thesis Submission"}];
 const PR_FREQ=[["weekly","Weekly"],["fortnightly","Fortnightly"],["other","Other (explain in the comments)"]];
-const PR_RATE=[["vg","Very good"],["g","Good"],["s","Satisfactory"],["u","Unsatisfactory"]];
 const PR_Q=[
-  {k:"q1",t:"Click the box that best indicates your level of satisfaction with progress this semester",opts:PR_RATE},
-  {k:"q2",t:"Click the box that best indicates the quality of the student-supervisor relationship this semester",opts:PR_RATE},
-  {k:"q3",t:"Are there any milestones or achievements you wish to highlight for this semester?",
-   opts:[["y","Yes – I wish to highlight some milestones and achievements"],["n","No – none for this semester"]]},
-  {k:"q4",t:"Are there any difficulties or areas of improvement you wish to highlight for this semester? If Yes, comment on any support services that may help to address these concerns.",
-   opts:[["y","Yes – I wish to highlight some difficulties or areas of improvement"],["n","No – none for this semester"]]},
-  {k:"q5",t:"In your view, is the project on track to meet the expected completion date? If Not on track, comment on any actions required to bring the project back on track or adjust the completion date.",
-   opts:[["on","On track for expected completion date"],["off","Not on track for expected completion date"]]},
-  {k:"q6",t:"Are there other questions or issues that you would like to discuss?",
-   opts:[["y","Yes – I have other questions or concerns to discuss"],["n","No – none at this stage"]]}];
-const PR_PURPOSE=["This form is designed for Master of Research (MRes) students and their supervisory teams to consult on progress, compare perspectives, and discuss achievements and areas for improvement and support. For more information on how CIHE approaches student consultation and support, please refer to the CIHE Student Consultation Policy and Support for Students Policy.",
-  "Any comments must be made from a position of fairness and respect, aiming to provide balanced and constructive feedback for both students and supervisory teams.",
-  "The primary supervisor should complete Sections 1-3 of the form and ask the associate supervisor to add their insights. The supervisory team should then share the form with the student and ask them to complete Section 4 of the form. The student and supervisory team should meet to discuss and sign Section 5 of the form. Once completed, the form should be submitted to the Research Office."];
-const PR_DECL="Student (MRes candidate) and supervisory team: By signing below, you confirm that the information you have provided in this form is accurate and that you agree to abide by the supervisory arrangements, CIHE policies, and working arrangements recorded in this document. Supervisors also confirm that they will supervise this candidate in accordance with CIHE Australia policies, the NHMRC Australian Code for the Responsible Conduct of Research (2018), and the ACGR Good Practice Guidelines for HDR Supervision.";
+  {k:"q1",n:"3.1",t:"Progress against the research plan and timeline agreed at Confirmation of Candidature",
+   opts:[["all","All met"],["most","Mostly met"],["part","Partly met"],["not","Not met"]],
+   cl:"Evidence of progress (e.g. chapters drafted, data collected, analysis completed, presentations)",need:()=>true},
+  {k:"q2",n:"3.2",t:"Is supervision meeting the student’s needs (frequency, feedback, access)?",
+   opts:[["y","Yes"],["part","Partly"],["n","No"]],cl:"Comments",need:a=>!!a.v&&a.v!=="y"},
+  {k:"q3",n:"3.3",t:"Were any milestones or achievements reached in Term 1 (e.g. chapters, ethics approval)?",
+   opts:[["y","Yes"],["n","No"]],cl:"Comments",need:a=>a.v==="y"},
+  {k:"q4",n:"3.4",t:"Were there any difficulties or areas for improvement in Term 1? If Yes, note any support that is required.",
+   opts:[["y","Yes"],["n","No"]],cl:"Comments",need:a=>a.v==="y"},
+  {k:"q5",n:"3.5",t:"Is the student on track to submit the thesis by the thesis submission deadline? If not, note the actions needed.",
+   opts:[["on","On track"],["off","Not on track"]],cl:"Comments",need:a=>a.v==="off"},
+  {k:"q6",n:"3.6",t:"Plan to submission: key tasks and target dates for Term 2",opts:null,plan:true,cl:"Comments",need:()=>false}];
+const PR_PURPOSE="This report is completed once, at the end of Term 1 of Year 2 (the thesis year) of the MRes, so that any issues can be addressed before thesis submission at the end of Term 2. It records the student’s thesis progress against agreed milestones, as discussed and agreed by the student and supervisory team. See also the CIHE Student Consultation Policy and Support for Students Policy.";
+const PR_FAIR="Any comments must be made from a position of fairness and respect, and be specific, balanced and constructive.";
+const prProcess=sem=>"Process: (1) the principal supervisor completes Sections 1–2 before the meeting; (2) the student and supervisory team meet, complete Section 3 together and sign Section 4; (3) the principal supervisor submits the form to the Research Office at "+(researchOfficeEmail(sem)||"research.office@cihe.edu.au")+".";
+const PR_S3_INTRO="Completed together by the student and supervisory team at the progress meeting. Where views differ, note both in the comment box.";
+const PR_DECL="MRes candidate and supervisory team: By signing below, you confirm that the information provided is accurate and has been discussed with the student and supervisory team. Supervisors also confirm that supervision will be conducted in accordance with CIHE Australia policies, and the NHMRC Code (2018).";
+const PR_APPROACH=[["during","Together, during the meeting"],["before","Student drafts first, agreed at the meeting"]];
+const PR_MODE=[["person","In person"],["online","Online (Teams)"],["hybrid","Hybrid"]];
+const PR_OUTCOME=[["none","No further action needed"],["monitor","Monitor – support or action plan agreed"],["adr","Referred to Associate Dean (Research)"]];
+const PR_ROLE={student:"student",principal:"principal supervisor",co:"associate supervisor",admin:"Research Office"};
 const PR_STATUS={
-  none:       {label:"Not started",            cls:"none"},
-  draft:      {label:"Supervisors completing", cls:"pending"},
-  withstudent:{label:"With the student",       cls:"blue"},
-  studentdone:{label:"Ready to sign",          cls:"pending"},
-  complete:   {label:"Signed",                 cls:"approved"},
-  received:   {label:"Received by office",     cls:"approved"}};
-const prStatusKey=rv=>!rv?"none":rv.received?"received":(rv.status||"draft");
-const prPill=rv=>{ const d=PR_STATUS[prStatusKey(rv)]; return el("span",{class:"pill "+d.cls},d.label); };
-const prOptLabel=(q,v)=>(q.opts.find(o=>o[0]===v)||[])[1]||"";
+  none:     {label:"Not started",                cls:"none"},
+  draft:    {label:"Sections 1–2 — supervisor",  cls:"pending"},
+  joint:    {label:"Section 3 — joint review",   cls:"blue"},
+  signing:  {label:"Awaiting signatures",        cls:"pending"},
+  signed:   {label:"Signed — to submit",         cls:"pending"},
+  submitted:{label:"With the Research Office",   cls:"blue"},
+  closed:   {label:"Finalised by the office",    cls:"approved"},
+  legacy:   {label:"Earlier form",               cls:"none"}};
+const prLegacy=rv=>!!rv&&rv.form!==PR_FORM;
+const prStatusKey=rv=>!rv?"none":prLegacy(rv)?"legacy":(PR_STATUS[rv.status]?rv.status:"draft");
+const prPill=rv=>{ const k=prStatusKey(rv);
+  if(k==="legacy"){ const o=PR1_STATUS[rv.received?"received":(rv.status||"draft")]||PR1_STATUS.draft; return el("span",{class:"pill none",title:"Started on the earlier MRes Progress Review Form"},"Earlier form · "+o.label); }
+  const d=PR_STATUS[k]; return el("span",{class:"pill "+d.cls},d.label); };
+const prOptLabel=(q,v)=>((q.opts||[]).find(o=>o[0]===v)||[])[1]||"";
 const prNeedCo=rv=>!!rv?.coUid;
 const prSigns=rv=>[["S","signS","MRes Candidate"],["P","signP","Principal Supervisor"],...(prNeedCo(rv)?[["C","signC","Associate Supervisor"]]:[])];
 const prAllSigned=rv=>prSigns(rv).every(([,f])=>rv?.[f]?.img);
-const prFileName=rv=>txSafeName("MRes Progress Review - "+(rv.name||"")+" - "+(rv.sid||"")+" - "+(semOf(rv.semesterId)?.label||""))+".docx";
+const prFileName=(rv,tag)=>txSafeName("MRes Thesis Progress Report - "+(rv.name||"")+" - "+(rv.sid||"")+" - "+(semOf(rv.semesterId)?.label||"")+(tag?" - "+tag:""))+".docx";
 const prDiscOf=st=>/business/i.test(st?.area||"")?PR_DISC[1]:/account/i.test(st?.area||"")?PR_DISC[2]:/it|tech/i.test(st?.area||"")?PR_DISC[0]:"";
+const prToday=()=>ymdOf(new Date());
+/* the meeting's planned time is kept as the datetime-local string typed */
+const prWhen=s=>{ if(!s) return ""; const d=new Date(s); return isNaN(d)?s:longDate(ymdOf(d))+", "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); };
+/* the window — or, after it has closed, this one report's extension */
+const prWinOK=rv=>txOpen(rv.semesterId,"progress")||(rv.extendTo||0)>Date.now();
+function prWinNotice(rv,who){
+  if(!txOpen(rv.semesterId,"progress")&&(rv.extendTo||0)>Date.now())
+    return noticeBar(txDaysTo(ymdOf(new Date(rv.extendTo)))<=3?"amber":"blue","The progress-report window has closed, but the Research Office has extended this report until "+cocDT(rv.extendTo)+".");
+  return txWinNotice(rv.semesterId,"progress",who);
+}
 
-/* What still has to be filled in before the next step. */
+/* ---- what still has to be done before each step -------------------- */
 function prMissingTeam(rv){
-  const m=[], s1=rv.sec1||{}, s2=rv.sec2||{}, s3=rv.sec3||{};
+  const m=[], s1=rv.sec1||{}, s2=rv.sec2||{}, mt=rv.meet||{};
   if(!s1.discipline) m.push("Section 1: research discipline");
   if(!s1.commence) m.push("Section 1: commencement date");
   if(!s1.mode) m.push("Section 1: mode of study");
   if(!txT(s1.campus)) m.push("Section 1: campus / location");
-  const st=PR_STAGES.filter(x=>!s2.st?.[x.k]?.s); if(st.length) m.push("Section 2: status of "+st.map(x=>x.n).join(", "));
-  const nd=PR_STAGES.filter(x=>s2.st?.[x.k]?.s==="done"&&!s2.st[x.k].d); if(nd.length) m.push("Section 2: completion date for "+nd.map(x=>x.n).join(", "));
-  if(!s2.freq) m.push("Section 2.10: how often you met");
-  if(s2.freq==="other"&&!txT(s2.freqNote)) m.push("Section 2.10: explain the meeting frequency");
-  const q=PR_Q.filter(x=>!s3[x.k]?.v); if(q.length) m.push("Section 3: answer "+q.map(x=>"3."+x.k.slice(1)).join(", "));
+  const st=PR_MS.filter(x=>!s2.ms?.[x.k]?.s); if(st.length) m.push("Section 2: status of "+st.map(x=>x.n).join(", "));
+  if(!s2.freq) m.push("Section 2.7: how often you met in Term 1");
+  if(s2.freq==="other"&&!txT(s2.freqNote)) m.push("Section 2.7: explain the meeting frequency");
+  if(!mt.plannedAt) m.push("Progress meeting: date and time");
+  if(!mt.approach) m.push("Progress meeting: how Section 3 will be completed");
   return m;
 }
-function prMissingStudent(rv){
-  const s4=rv.sec4||{}; const q=PR_Q.filter(x=>!s4[x.k]?.v);
-  return q.length?["Answer "+q.map(x=>"4."+x.k.slice(1)).join(", ")]:[];
+function prMissingS3(rv){
+  const m=[], s3=rv.sec3||{};
+  PR_Q.forEach(q=>{ const a=s3[q.k]||{};
+    if(q.opts&&!a.v) m.push(q.n+": choose an answer");
+    else if(q.need(a)&&!txT(a.c)) m.push(q.n+": add a comment");
+    if(q.plan&&!(a.rows||[]).some(r=>txT(r.t))&&!txT(a.c)) m.push(q.n+": list the key tasks for Term 2");
+    if(a.differ&&(!txT(a.sv)||!txT(a.tv))) m.push(q.n+": views differ — record both views"); });
+  return m;
+}
+function prMissingLock(rv){
+  const m=prMissingS3(rv), mt=rv.meet||{};
+  if(!mt.heldOn) m.push("Progress meeting: the date it was held");
+  else if(mt.heldOn>prToday()) m.push("Progress meeting: the date held is in the future");
+  if(!mt.att?.S) m.push("Progress meeting: confirm the student attended");
+  return m;
 }
 
-/* Patch a review: in the demo the in-memory copy is merged one level
+/* Patch a report: in the demo the in-memory copy is merged one level
    deep; online it is an ordinary update. */
 async function prPatch(code,patch){ await DB.update("progressReviews",code,{...patch,updatedAt:Date.now()}); }
+/* Section 3 is edited by up to three people at once, so each save writes
+   only the answers that person changed: a deep merge, never the whole
+   section. (Firestore's set-with-merge does this; the demo copies it.) */
+async function prMerge(code,data){
+  data={...data,updatedAt:Date.now()};
+  if(DEMO){
+    const cur=mem.progressReviews[code]||{}, out={...cur};
+    Object.entries(data).forEach(([k,v])=>{
+      if(v&&typeof v==="object"&&!Array.isArray(v)&&cur[k]&&typeof cur[k]==="object"&&!Array.isArray(cur[k])){
+        out[k]={...cur[k]}; Object.entries(v).forEach(([k2,v2])=>{ out[k][k2]=(v2&&typeof v2==="object"&&!Array.isArray(v2)&&cur[k][k2]&&typeof cur[k][k2]==="object")?{...cur[k][k2],...v2}:v2; });
+      } else out[k]=v; });
+    mem.progressReviews[code]=out; return;
+  }
+  await DB.set("progressReviews",code,data);
+}
 
 /* ---- choice buttons that keep their own highlight ------------------- */
 function txChoice(cur,vals,onPick,opts={}){
@@ -29120,7 +29232,79 @@ function txChoice(cur,vals,onPick,opts={}){
 }
 function txRO(text,empty){ const t=txT(text); return t?el("div",{class:"coc-quote"},...cocLinkify(t)):el("div",{class:"muted",style:"font-size:13px"},empty||"—"); }
 
-/* ---- prefill: from the hub, and from last semester's review --------- */
+/* ---- Section 3: one question, shared by the student and the team ---- */
+function prStamp(a){
+  return el("div",{class:"pr-stamp muted"},a?.at?"Last changed by "+(a.by||"")+(a.role&&PR_ROLE[a.role]?" ("+PR_ROLE[a.role]+")":"")+" · "+cocDT(a.at):"Not answered yet");
+}
+function prPlanTable(a,ro,ch){
+  a.rows=Array.isArray(a.rows)?a.rows:[];
+  const wrap=el("div",{class:"pr-plan"});
+  const paint=()=>{
+    wrap.replaceChildren();
+    if(!a.rows.length&&ro){ wrap.append(el("div",{class:"muted",style:"font-size:13px"},"No tasks listed.")); return; }
+    const tb=el("tbody",{});
+    a.rows.forEach((r,i)=>tb.append(el("tr",{},
+      el("td",{},ro?(r.t||"—"):cocInput(r.t,x=>{ r.t=x; ch(); },{ph:"Key task, e.g. Draft Chapter 5 (Discussion)"})),
+      el("td",{style:"width:170px"},ro?(txLong(r.d)||"—"):cocInput(r.d,x=>{ r.d=x; ch(); },{type:"date",onChange:true})),
+      ro?"":el("td",{style:"width:44px;text-align:right"},el("button",{class:"btn ghost xs",title:"Remove this task","aria-label":"Remove this task",onclick:()=>{ a.rows.splice(i,1); ch(); paint(); }},"✕")))));
+    if(a.rows.length) wrap.append(el("table",{class:"tx-tbl pr-plan-t"},el("thead",{},el("tr",{},el("th",{},"Key task"),el("th",{},"Target date"),ro?"":el("th",{},""))),tb));
+    if(!ro) wrap.append(el("button",{class:"btn ghost xs",style:"margin-top:6px",onclick:()=>{ a.rows.push({t:"",d:""}); ch(); paint(); }},"+ Add a task"));
+  };
+  paint(); return wrap;
+}
+/* ctx: {ro, role:'student'|'principal'|'co'|'admin', name, onChange(qk)} */
+function prQNode(rv,q,ctx){
+  const a=rv.sec3[q.k]=rv.sec3[q.k]||{};
+  const ro=ctx.ro, stu=ctx.role==="student";
+  let stamp=prStamp(a);
+  const ch=()=>{ a.by=ctx.name||""; a.role=ctx.role; a.at=Date.now(); ctx.onChange(q.k); const n=prStamp(a); stamp.replaceWith(n); stamp=n; };
+  const box=el("div",{class:"tx-q pr-q","data-q":q.k});
+  box.append(el("div",{class:"tx-qh"},q.n+" "+q.t));
+  if(q.opts) box.append(txChoice(a.v,q.opts,x=>{ a.v=x; ch(); },{ro}));
+  if(q.plan) box.append(prPlanTable(a,ro,ch));
+  box.append(el("label",{class:"tx-lab"},q.cl+(q.need(a)?" *":"")),
+    ro?txRO(a.c,"No comment."):cocArea(a.c,x=>{ a.c=x; ch(); },{rows:3,ph:q.plan?"Anything else about the plan to submission":"Add comment here"}));
+  const dv=el("div",{class:"pr-differ"});
+  const paintDv=()=>{
+    dv.replaceChildren(); dv.hidden=!a.differ; if(!a.differ) return;
+    dv.append(
+      el("div",{},el("label",{class:"tx-lab"},"Student’s view"),
+        !ro&&stu?cocArea(a.sv,x=>{ a.sv=x; ch(); },{rows:2,ph:"How you see this item, in your own words"}):txRO(a.sv,"Not added yet — the student adds this.")),
+      el("div",{},el("label",{class:"tx-lab"},"Supervisory team’s view"),
+        !ro&&!stu?cocArea(a.tv,x=>{ a.tv=x; ch(); },{rows:2,ph:"How the supervisory team sees this item"}):txRO(a.tv,"Not added yet — the supervisors add this.")));
+  };
+  box.append(ro?(a.differ?el("div",{class:"pr-flag"},"⚑ Views differ on this item"):"")
+    :cocCheck(!!a.differ,"Our views differ on this item — record both",on=>{ a.differ=on; paintDv(); ch(); }),dv,stamp);
+  paintDv();
+  return box;
+}
+/* every few seconds, bring in what the others have typed — leaving alone
+   anything this person is in the middle of */
+/* h: {onQ(q,node), onStatus(fresh), onOther(), hold(field)→true to keep ours} */
+function prFollow(host,code,getRv,dirty,h){
+  const t=setInterval(async()=>{
+    if(!host.isConnected){ clearInterval(t); return; }
+    if(document.hidden) return;
+    let fresh; try{ fresh=await DB.get("progressReviews",code,{raw:true}); }catch(e){ return; }
+    const rv=getRv(); if(!fresh||!rv||!host.isConnected) return;
+    const signs=["signS","signP","signC"].some(f=>!!fresh[f]?.img!==!!rv[f]?.img);
+    if(fresh.status!==rv.status||fresh.form!==rv.form||signs){ clearInterval(t); h.onStatus(fresh); return; }
+    PR_Q.forEach(q=>{
+      if(dirty.has(q.k)) return;
+      const node=host.querySelector('.pr-q[data-q="'+q.k+'"]');
+      if(node&&node.contains(document.activeElement)) return;
+      if(JSON.stringify(fresh.sec3?.[q.k]||{})!==JSON.stringify(rv.sec3?.[q.k]||{})){ rv.sec3[q.k]=JSON.parse(JSON.stringify(fresh.sec3?.[q.k]||{})); h.onQ(q,node); }
+    });
+    let other=false;
+    ["studentMeet","studentReadyAt","meet"].forEach(f=>{
+      if(h.hold?.(f)) return;
+      if(JSON.stringify(fresh[f]??null)!==JSON.stringify(rv[f]??null)){ rv[f]=fresh[f]; other=true; } });
+    if(other) h.onOther?.();
+  },10000);
+  return t;
+}
+
+/* ---- prefill: from the hub, and from any earlier report ------------- */
 async function prPrevious(sid,semId){
   try{
     const rows=S.role==="admin"?await DB.list("progressReviews",{})
@@ -29133,22 +29317,23 @@ function prTeamOf(st){
   const m=(u,name)=>({name:u?.name||name||"",email:u?emailsOf(u)[0]||"":"",aff:"CIHE Australia"});
   return {principal:m(P,st.principalName),co:st.coUid?m(C,st.coName):{name:"",email:"",aff:""},other:{name:"",email:"",aff:""}};
 }
-async function prStart(st){
-  const sem=semOf(st.semesterId);
-  if(!st.principalUid){ toast("Allocate a principal supervisor to "+(st.name||"this student")+" first.",true); return null; }
-  const prev=await prPrevious(st.sid,st.semesterId);
-  const code=txMakeCode(), now=Date.now();
-  const p1=prev?.sec1||{}, p2=prev?.sec2||{};
-  const stCarry={}; PR_STAGES.forEach(x=>{ const v=p2.st?.[x.k]; if(v?.s) stCarry[x.k]={s:v.s,d:v.d||""}; });
-  const rv={kind:"progress",code,semesterId:st.semesterId,studentDocId:st.id,sid:st.sid||"",name:st.name||"",studentEmail:st.email||"",
+function prBlank(st,prev){
+  const p1=prev?.sec1||{}, now=Date.now();
+  return {kind:"progress",form:PR_FORM,semesterId:st.semesterId,studentDocId:st.id,sid:st.sid||"",name:st.name||"",studentEmail:st.email||"",
     principalUid:st.principalUid,coUid:st.coUid||"",memberUids:[st.principalUid,...(st.coUid&&st.coUid!==st.principalUid?[st.coUid]:[])],
     sec1:{discipline:p1.discipline||prDiscOf(st),commence:p1.commence||"",expected:p1.expected||"",mode:p1.mode||"",
       campus:st.campus||p1.campus||"",title:st.proposalTitle||p1.title||"",team:prTeamOf(st)},
-    sec2:{st:stCarry,freq:"",freqNote:""},sec3:{},coSec3:{},sec4:{},status:"draft",
-    history:[{at:now,by:S.userName||"",what:"review started"+(prev?" (carried forward from "+(semOf(prev.semesterId)?.label||"the previous review")+")":"")}],
-    createdAt:now,createdBy:S.userName||"",updatedAt:now};
+    sec2:{ms:{},chDone:"",chTotal:"",writingNote:"",freq:"",freqNote:""},
+    meet:{approach:"",plannedAt:"",mode:"",link:"",heldOn:"",att:{}},sec3:{},studentMeet:{},studentReadyAt:0,office:{},
+    signS:null,signP:null,signC:null,status:"draft",createdAt:now,createdBy:S.userName||"",updatedAt:now};
+}
+async function prStart(st){
+  if(!st.principalUid){ toast("Allocate a principal supervisor to "+(st.name||"this student")+" first.",true); return null; }
+  const prev=await prPrevious(st.sid,st.semesterId);
+  const code=txMakeCode(), rv={...prBlank(st,prev),code};
+  rv.history=[{at:rv.createdAt,by:S.userName||"",what:"report started"+(prev?" (Section 1 carried forward from "+(semOf(prev.semesterId)?.label||"an earlier report")+")":"")}];
   await DB.set("progressReviews",code,rv);
-  toast("Progress review started"+(prev?" — dates and milestones carried forward from last semester.":"."));
+  toast("Thesis progress report started"+(prev?" — Section 1 carried forward.":"."));
   return code;
 }
 
@@ -29161,59 +29346,72 @@ async function prMeetingsLine(rv){
   const sem=semOf(rv.semesterId), weeks=sem?.weeks||12;
   const att=wk.filter(x=>x.w.studentAttended===true).length, co=wk.filter(x=>x.w.coAttended==="yes").length;
   const freq=wk.length>=weeks*0.75?"weekly":wk.length>=weeks*0.4?"fortnightly":"other";
-  const txt=wk.length+" supervision meeting"+(wk.length===1?"":"s")+" held this semester"+(wk.length?" (week"+(wk.length===1?" ":"s ")+wk.map(x=>x.k).join(", ")+")":"")+
-    "; the student attended "+att+(c.coUid?" and the associate supervisor attended "+co:"")+". Taken from the hub's attendance register on "+longDate(ymdOf(new Date()))+".";
-  return {freq,txt,n:wk.length};
+  const txt=wk.length+" supervision meeting"+(wk.length===1?"":"s")+" held in Term 1"+(wk.length?" (week"+(wk.length===1?" ":"s ")+wk.map(x=>x.k).join(", ")+")":"")+
+    "; the student attended "+att+(c.coUid?" and the associate supervisor attended "+co:"")+". Taken from the hub's attendance register on "+longDate(prToday())+".";
+  return {freq,txt,n:wk.length,link:c.meetingLink||""};
 }
 
 /* ============================================================
-   THE STAFF SCREEN — list, then one review at a time
+   THE STAFF SCREEN — list, then one report at a time
    ============================================================ */
 async function prLoad(semId){
   if(S.role==="admin") return DB.list("progressReviews",{semesterId:semId});
   return (await DB.list("progressReviews",{memberUids:{$contains:S.uid}})).filter(r=>r.semesterId===semId);
+}
+function prNotifyOpen(sem,students){
+  const P=[...new Set(students.map(st=>st.principalUid).filter(Boolean))].map(staffById).filter(Boolean);
+  const C=[...new Set(students.map(st=>st.coUid).filter(Boolean))].map(staffById).filter(Boolean);
+  if(!P.length){ toast("No principal supervisors in this semester yet.",true); return; }
+  const w=txWin(sem,"progress");
+  openEmail(P.flatMap(emailsOf).join(","),"MRes Thesis Progress Reports — "+(sem?.label||""),
+    "Dear colleagues,\n\nThe MRes Thesis Progress Report for your RES906 students "+(w.opensAt&&w.opensAt>Date.now()?"opens on "+cocDT(w.opensAt):"is now open")+
+    (w.closesAt?" and must be submitted to the Research Office by "+cocDT(w.closesAt):"")+".\n\n"+
+    "Principal supervisors: please sign in to the MRes Supervision Hub, open RES906 Research Thesis → Progress reports, complete Sections 1–2 and book the progress meeting with your student and the associate supervisor. "+
+    "Section 3 is completed jointly — your student can draft it from their link before the meeting, or you can complete it together during the meeting — and everyone then e-signs Section 4 before you submit the report.\n\n"+
+    "Students:\n"+students.map(st=>"  • "+(st.name||"")+" ("+(st.sid||"")+") — "+(st.principalName||"")+(st.coName?" / "+st.coName:"")).join("\n")+"\n\n"+apHubUrl()+"\n\nThank you,\nResearch Office",
+    C.flatMap(emailsOf).join(","));
 }
 async function viewProgress(v){
   const sem=activeSemester(), admin=S.role==="admin";
   v.innerHTML="";
   if(S.prOpen) return prEditor(v,S.prOpen);
   v.append(el("div",{class:"section-title"},el("div",{},
-    el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Progress reviews"))));
+    el("div",{class:"eyebrow ui"},semUnitCodes(sem)+" · "+(sem?.label||"")),el("h2",{},"Thesis progress reports"))));
   const bar=el("div",{class:"toolbar"}); bar.append(semesterPicker(()=>viewProgress(v))); v.append(bar);
-  v.append(admin?txWindowCard("progress",()=>viewProgress(v)):txWinNotice(S.activeSem,"progress"));
-  const winOpen=admin||txOpen(S.activeSem,"progress");
   let students=[], reviews=[];
   try{ [students,reviews]=await Promise.all([myNoteStudents(),prLoad(S.activeSem)]); }
-  catch(e){ console.warn(e); v.append(txRuleHelp(e,"Progress reviews")); return; }
+  catch(e){ console.warn(e); v.append(txRuleHelp(e,"Thesis progress reports")); return; }
   if(!v.isConnected) return;
+  v.append(admin?txWindowCard("progress",()=>viewProgress(v),
+      students.length?el("div",{class:"row",style:"margin-top:10px"},el("button",{class:"btn ghost sm",onclick:()=>prNotifyOpen(semOf(S.activeSem),students)},"✉ Tell the supervisors the dates")):"")
+    :txWinNotice(S.activeSem,"progress"));
+  const winOpen=admin||txOpen(S.activeSem,"progress");
   const rvOf=st=>reviews.find(r=>r.studentDocId===st.id)||null;
   students.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
 
-  /* how it works, once, in the form's own words */
-  v.append(el("details",{class:"card tx-card tx-how"},el("summary",{},"How the progress review works in the hub"),
+  v.append(el("details",{class:"card tx-card tx-how"},el("summary",{},"How the thesis progress report works in the hub"),
     el("ol",{class:"tx-ol"},
-      el("li",{},el("b",{},"Principal supervisor"),": start the review and complete Sections 1–3. Dates and milestones carry over from last semester's review, and Section 2.10 can be filled from the attendance register."),
-      el("li",{},el("b",{},"Associate supervisor"),": add your insights beside each Section 3 question (in the hub, while the review is with the supervisors)."),
-      el("li",{},el("b",{},"Share with the student"),": the hub writes the email with the student's private link. They complete Section 4 with nothing but the link and their student ID."),
-      el("li",{},el("b",{},"Meet and sign"),": after the meeting the student signs from the same link and each supervisor signs here."),
-      el("li",{},el("b",{},"Archive and submit"),": once everyone has signed, the hub builds the CIHE Word form, keeps the signed copy in its archive, and lets you send it to the Research Office."))));
+      el("li",{},el("b",{},"Principal supervisor — Sections 1–2"),": start the report, complete Sections 1–2 (2.7 can be filled from the attendance register) and book the progress meeting: its date, mode and how Section 3 will be completed."),
+      el("li",{},el("b",{},"Section 3 — together"),": opening Section 3 sends the student their private link. The student can draft the answers before the meeting, or everyone completes them together during it. The principal and associate supervisors can edit every answer; each shows who changed it last, and where views differ both are recorded."),
+      el("li",{},el("b",{},"Confirm the meeting and lock"),": the principal supervisor records the date the meeting was held and who attended, then locks Section 3 so nothing changes while people sign."),
+      el("li",{},el("b",{},"Section 4 — signatures"),": the student signs from their link; each supervisor signs here. If anyone wants a change, the principal supervisor unlocks Section 3 (the signatures are cleared)."),
+      el("li",{},el("b",{},"Submit"),": the principal supervisor submits the signed report to the Research Office. The office completes Section 5 and finalises it, or returns it.")),
+    el("p",{class:"muted",style:"margin:10px 0 0;font-size:13px"},"Everything happens between the opening and closing times the Research Office sets. The office can extend a single report if a meeting has to move.")));
 
-  /* the numbers */
+  const keys=["none","draft","joint","signing","signed","submitted","closed"];
   const count=k=>students.filter(st=>prStatusKey(rvOf(st))===k).length;
-  const stats=el("div",{class:"tx-stats"},...["none","draft","withstudent","studentdone","complete","received"].map(k=>
-    el("div",{class:"tx-stat"},el("b",{class:"mono"},String(count(k))),el("span",{},PR_STATUS[k].label))));
-  v.append(stats);
+  v.append(el("div",{class:"tx-stats"},...keys.map(k=>el("div",{class:"tx-stat"},el("b",{class:"mono"},String(count(k))),el("span",{},PR_STATUS[k].label)))));
 
   if(admin&&students.length){
-    const lag=students.filter(st=>["none","draft"].includes(prStatusKey(rvOf(st))));
+    const lag=students.filter(st=>["none","draft","joint","signing","signed"].includes(prStatusKey(rvOf(st))));
     const P=[...new Set(lag.map(st=>st.principalUid).filter(Boolean))].map(staffById).filter(Boolean);
     if(P.length) v.append(el("div",{class:"row",style:"margin:0 0 12px"},
       el("button",{class:"btn ghost sm",onclick:()=>openEmail("",
-        "MRes progress reviews — "+(sem?.label||""),
-        "Dear colleagues,\n\nA reminder that the MRes Progress Review for each of your RES906 students is due this semester ("+(sem?.label||"")+"). "+
-        "Please sign in to the MRes Supervision Hub, open RES906 Research Thesis → Progress reviews, complete Sections 1–3 and share the form with your student.\n\n"+
-        "Students still to be reviewed:\n"+lag.map(st=>"  • "+(st.name||"")+" ("+(st.sid||"")+") — "+(st.principalName||"")).join("\n")+"\n\n"+apHubUrl()+"\n\nThank you,\nResearch Office",
-        "",P.flatMap(emailsOf).join(","))},"✉ Remind "+P.length+" supervisor"+(P.length===1?"":"s")+" with reviews outstanding")));
+        "Reminder: MRes Thesis Progress Reports — "+(sem?.label||""),
+        "Dear colleagues,\n\nA reminder that the MRes Thesis Progress Report for each of your RES906 students"+(txWin(sem,"progress").closesAt?" is due by "+cocDT(txWin(sem,"progress").closesAt):" is due this term")+". "+
+        "Please sign in to the MRes Supervision Hub, open RES906 Research Thesis → Progress reports, and take each report to the next step.\n\n"+
+        "Reports not yet submitted:\n"+lag.map(st=>"  • "+(st.name||"")+" ("+(st.sid||"")+") — "+(st.principalName||"")+" — "+PR_STATUS[prStatusKey(rvOf(st))]?.label).join("\n")+"\n\n"+apHubUrl()+"\n\nThank you,\nResearch Office",
+        "",P.flatMap(emailsOf).join(","))},"✉ Remind "+P.length+" supervisor"+(P.length===1?"":"s")+" with reports outstanding")));
   }
 
   if(!students.length){
@@ -29222,75 +29420,122 @@ async function viewProgress(v){
   }
   const tb=el("tbody",{});
   students.forEach(st=>{
-    const rv=rvOf(st), mine=admin||st.principalUid===S.uid;
-    const sg=rv?prSigns(rv).filter(([,f])=>rv[f]?.img).length+" / "+prSigns(rv).length:"";
+    const rv=rvOf(st), mine=admin||st.principalUid===S.uid, leg=prLegacy(rv);
+    const sg=rv&&!leg?prSigns(rv).filter(([,f])=>rv[f]?.img).length+" / "+prSigns(rv).length:"";
+    const mt=rv&&!leg?(rv.meet?.heldOn?"Held "+txLong(rv.meet.heldOn):rv.meet?.plannedAt?"Booked "+prWhen(rv.meet.plannedAt):""):"";
     const act=rv?el("button",{class:"btn sm",onclick:()=>{ S.prOpen=rv.id; viewProgress(v); }},"Open")
-      :mine?el("button",{class:"btn sm",disabled:winOpen?null:"disabled",title:winOpen?"":"Progress reviews are closed",onclick:async e=>{ e.target.disabled=true; const c=await prStart(st).catch(err=>{ toast(err?.message||"Couldn't start the review.",true); return null; });
-          if(c){ S.prOpen=c; viewProgress(v); } else e.target.disabled=false; }},"Start review")
+      :mine?el("button",{class:"btn sm",disabled:winOpen?null:"disabled",title:winOpen?"":"Progress reports are closed",onclick:async e=>{ e.target.disabled=true; const c=await prStart(st).catch(err=>{ toast(err?.message||"Couldn't start the report.",true); return null; });
+          if(c){ S.prOpen=c; viewProgress(v); } else e.target.disabled=false; }},"Start report")
       :el("span",{class:"muted",style:"font-size:12.5px"},"The principal supervisor starts it");
     tb.append(el("tr",{},
       el("td",{},el("b",{},st.name||""),el("div",{class:"muted mono",style:"font-size:12px"},st.sid||"")),
       el("td",{},el("div",{},st.principalName||"—"),st.coName?el("div",{class:"muted",style:"font-size:12.5px"},"Associate: "+st.coName):""),
-      el("td",{},prPill(rv),rv?.status==="withstudent"&&rv.sharedAt?el("div",{class:"muted",style:"font-size:12px;margin-top:3px"},"shared "+cocDay(rv.sharedAt)):""),
+      el("td",{},prPill(rv),rv?.status==="joint"&&rv.studentReadyAt?el("div",{class:"muted",style:"font-size:12px;margin-top:3px"},"student’s input ready"):"",
+        rv?.extendTo>Date.now()?el("div",{class:"muted",style:"font-size:12px;margin-top:3px"},"extended to "+cocDT(rv.extendTo)):""),
+      el("td",{style:"font-size:12.5px"},mt),
       el("td",{class:"mono"},sg),
       el("td",{},rv?.archiveId?el("button",{class:"btn xs ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Signed form"):""),
       el("td",{style:"text-align:right"},act)));
   });
   v.append(el("div",{class:"card",style:"padding:0;overflow:auto"},el("table",{class:"tx-tbl"},
-    el("thead",{},el("tr",{},el("th",{},"Student"),el("th",{},"Supervisors"),el("th",{},"Status"),el("th",{},"Signed"),el("th",{},"Word form"),el("th",{},""))),tb)));
+    el("thead",{},el("tr",{},el("th",{},"Student"),el("th",{},"Supervisors"),el("th",{},"Status"),el("th",{},"Progress meeting"),el("th",{},"Signed"),el("th",{},"Word form"),el("th",{},""))),tb)));
 }
 
-/* ---- one review -------------------------------------------------------- */
+/* ---- a report started on the earlier form --------------------------- */
+function prLegacyView(v,rv,back){
+  const admin=S.role==="admin", isP=S.uid===rv.principalUid, isC=!!rv.coUid&&S.uid===rv.coUid, sem=semOf(rv.semesterId);
+  v.innerHTML="";
+  v.append(el("div",{class:"row",style:"margin:0 0 10px"},el("button",{class:"btn ghost sm",onclick:back},"← All progress reports")));
+  v.append(el("div",{class:"coc-band ui"},el("img",{src:COC_LOGO_SRC,alt:"CIHE"}),
+    el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Progress Review Form (earlier form) · RES906"),
+      el("div",{class:"n"},(rv.name||"")+" · "+(rv.sid||"")),el("div",{class:"s"},(sem?.label||"")+" · ref "+prRef(rv))),prPill(rv),
+    el("button",{class:"btn sm",style:"background:#fff;color:#1F1F5C",onclick:()=>{ try{ saveBlob(prDocxV1(rv),pr1FileName(rv)); }catch(e){ toast("Couldn't build the Word form: "+(e?.message||e),true); } }},"⤓ Word form")));
+  v.append(noticeBar("amber","This report was started on the earlier MRes Progress Review Form, which has been replaced by the approved MRes Thesis Progress Report. It stays here as it was and can be downloaded. "+
+    ((admin||isP)?"To carry on, move it to the approved form: Section 1 is kept, the earlier form is archived first, and the report starts again at Sections 1–2.":"The principal supervisor can move it to the approved form.")));
+  const acts=[];
+  if((admin||isP)&&(admin||prWinOK(rv))) acts.push(el("button",{class:"btn",onclick:()=>modal("Move to the approved form?",
+    el("p",{class:"muted",style:"margin:0"},"A copy of the earlier form is saved to the archive. The report then starts again on the approved MRes Thesis Progress Report with Section 1 kept; Sections 2–3, the student’s link answers and any signatures from the earlier form are not carried over. The student’s link and code stay the same."),
+    async()=>{
+      try{ const res=await archivePut(prDocxV1(rv),{kind:"progress",refId:rv.id||rv.code,semesterId:rv.semesterId,studentDocId:rv.studentDocId,
+          title:"MRes Progress Review Form (earlier form) — as it stood",fileName:pr1FileName(rv),mime:DOCX_MIME,memberUids:rv.memberUids||[]}); }catch(e){ console.warn("legacy archive failed",e); }
+      const st={id:rv.studentDocId,semesterId:rv.semesterId,sid:rv.sid,name:rv.name,email:rv.studentEmail,principalUid:rv.principalUid,coUid:rv.coUid,
+        campus:rv.sec1?.campus,proposalTitle:rv.sec1?.title,principalName:rv.sec1?.team?.principal?.name,coName:rv.sec1?.team?.co?.name};
+      const b=prBlank(st,{sec1:rv.sec1}); b.sec1.team=rv.sec1?.team||b.sec1.team;
+      delete b.createdAt; delete b.createdBy;
+      await prPatch(rv.id||rv.code,{...b,archiveId:"",archivedAt:0,sentAt:0,received:false,completedAt:0,coSec3:null,sec4:null,
+        history:txHist(rv,"moved to the approved MRes Thesis Progress Report (earlier form archived)")});
+      toast("Moved to the approved form."); prEditor(v,rv.id||rv.code); return true; },"Move to the approved form")},"Move to the approved form →"));
+  if(admin) acts.push(el("button",{class:"btn ghost",style:"color:var(--clay-ink)",onclick:()=>confirmDelete("progressReviews",rv.id||rv.code,"this progress review",
+      async()=>{ await DB.remove("progressReviews",rv.id||rv.code); toast("Deleted. Archived copies are kept."); back(); },true)},"Delete"));
+  v.append(archiveCard(rv.id||rv.code,{upload:admin||isP||isC,title:"Preserved copies",uploadTitle:"Uploaded copy",
+    meta:{kind:"progress",refId:rv.id||rv.code,semesterId:rv.semesterId,studentDocId:rv.studentDocId,memberUids:rv.memberUids||[]}}));
+  v.append(el("div",{class:"coc-bar"},el("span",{style:"flex:1"}),...acts));
+}
+
+/* ---- one report ------------------------------------------------------ */
 async function prEditor(v,code){
   let rv;
-  try{ rv=await DB.get("progressReviews",code); }catch(e){ v.append(txRuleHelp(e,"This progress review")); return; }
+  try{ rv=await DB.get("progressReviews",code); }catch(e){ v.append(txRuleHelp(e,"This progress report")); return; }
   if(!v.isConnected) return;
-  if(!rv){ S.prOpen=null; toast("That review no longer exists.",true); return viewProgress(v); }
-  const admin=S.role==="admin", isP=S.uid===rv.principalUid, isC=!!rv.coUid&&S.uid===rv.coUid;
-  const sem=semOf(rv.semesterId);
+  if(!rv){ S.prOpen=null; toast("That report no longer exists.",true); return viewProgress(v); }
   const back=()=>{ S.prOpen=null; drawMain(); };
-  /* a review signed by everyone but not yet archived — usually because the
+  if(prLegacy(rv)) return prLegacyView(v,rv,back);
+  const admin=S.role==="admin", isP=S.uid===rv.principalUid, isC=!!rv.coUid&&S.uid===rv.coUid;
+  const myRole=isP?"principal":isC?"co":"admin";
+  const sem=semOf(rv.semesterId);
+  /* a report signed by everyone but not yet archived — usually because the
      student signed last — is archived the moment a supervisor opens it */
-  if(rv.status==="complete"&&!rv.archiveId&&(admin||isP||isC)){
+  if(rv.status==="signed"&&!rv.archiveId&&(admin||isP||isC)){
     try{ rv=await prArchive(rv,true); }catch(e){ console.warn("auto-archive failed",e); }
   }
   const save=cocSaveState();
-  let timer=0;
-  const winOK=()=>admin||txOpen(rv.semesterId,"progress");
-  const teamEdit=()=>(admin||isP)&&rv.status==="draft"&&winOK();
-  const coEdit=()=>(admin||isC)&&rv.status==="draft"&&winOK();
-  function touch(fields){
-    save.set("Unsaved changes"); clearTimeout(timer);
-    timer=setTimeout(async()=>{
-      save.set("Saving…");
-      try{ const data={}; fields.forEach(f=>data[f]=rv[f]); await prPatch(rv.id||code,data); save.set("Saved "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})); }
-      catch(e){ console.error(e); save.set("Not saved",true); toast("Couldn't save: "+(e?.message||e),true); }
-    },900);
+  let timer=0, follow=0;
+  const dirtyQ=new Set();
+  let dirtyMain=false, officeDirty=false, nextNode=null;
+  const winOK=()=>admin||prWinOK(rv);
+  const teamEdit=()=>(admin||isP)&&["draft","joint"].includes(rv.status)&&winOK();
+  /* Section 3 is shared once it is open; before that the principal may start it */
+  const s3Edit=()=>winOK()&&((admin||isP||isC)&&rv.status==="joint"||(admin||isP)&&rv.status==="draft");
+  const officeEdit=()=>admin&&rv.status==="submitted";
+  async function flush(){
+    if(!timer&&!dirtyMain&&!dirtyQ.size&&!officeDirty) return;
+    clearTimeout(timer); timer=0;
+    save.set("Saving…");
+    try{
+      if(dirtyMain&&(admin||isP)){ await prPatch(rv.id||code,{sec1:rv.sec1,sec2:rv.sec2,meet:rv.meet}); dirtyMain=false; }
+      if(dirtyQ.size){ const s3={}; dirtyQ.forEach(k=>s3[k]=rv.sec3[k]); dirtyQ.clear(); await prMerge(rv.id||code,{sec3:s3}); }
+      if(admin&&officeDirty){ await prPatch(rv.id||code,{office:rv.office}); officeDirty=false; }
+      save.set("Saved "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}));
+      if(nextNode?.isConnected){ const n=prNextCard(rv); nextNode.replaceWith(n); nextNode=n; }
+    }catch(e){ console.error(e); save.set("Not saved",true); toast("Couldn't save: "+(e?.message||e),true); }
   }
-  const touchTeam=()=>touch(["sec1","sec2","sec3"]);
-  const touchCo=()=>touch(["coSec3"]);
-  async function flush(){ if(timer){ clearTimeout(timer); timer=0; const data={sec1:rv.sec1,sec2:rv.sec2,sec3:rv.sec3,coSec3:rv.coSec3};
-    if(!(admin||isP)){ delete data.sec1; delete data.sec2; delete data.sec3; } if(!(admin||isC)) delete data.coSec3;
-    await prPatch(rv.id||code,data); save.set("Saved"); } }
+  const later=()=>{ save.set("Unsaved changes"); clearTimeout(timer); timer=setTimeout(flush,900); };
+  const touchTeam=()=>{ dirtyMain=true; later(); };
+  const touchQ=k=>{ dirtyQ.add(k); later(); };
+  const touchOffice=()=>{ officeDirty=true; later(); };
   async function setStatus(patch,what){
     await flush();
     const p={...patch,history:txHist(rv,what)}; await prPatch(rv.id||code,p); Object.assign(rv,p); draw();
   }
-  rv.sec1=rv.sec1||{}; rv.sec1.team=rv.sec1.team||{}; rv.sec2=rv.sec2||{}; rv.sec2.st=rv.sec2.st||{};
-  rv.sec3=rv.sec3||{}; rv.coSec3=rv.coSec3||{}; rv.sec4=rv.sec4||{};
+  rv.sec1=rv.sec1||{}; rv.sec1.team=rv.sec1.team||{}; rv.sec2=rv.sec2||{}; rv.sec2.ms=rv.sec2.ms||{};
+  rv.meet=rv.meet||{}; rv.meet.att=rv.meet.att||{}; rv.sec3=rv.sec3||{}; rv.office=rv.office||{}; rv.studentMeet=rv.studentMeet||{};
 
   function draw(){
+    clearInterval(follow);
     v.innerHTML="";
-    const k=prStatusKey(rv);
-    v.append(el("div",{class:"row",style:"margin:0 0 10px"},el("button",{class:"btn ghost sm",onclick:back},"← All progress reviews")));
+    v.append(el("div",{class:"row",style:"margin:0 0 10px"},el("button",{class:"btn ghost sm",onclick:async()=>{ await flush(); back(); }},"← All progress reports")));
     v.append(el("div",{class:"coc-band ui"},el("img",{src:COC_LOGO_SRC,alt:"CIHE"}),
-      el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Progress Review Form · RES906"),
+      el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Thesis Progress Report · RES906"),
         el("div",{class:"n"},(rv.name||"")+" · "+(rv.sid||"")),el("div",{class:"s"},(sem?.label||"")+" · ref "+prRef(rv))),
       prPill(rv),
       el("button",{class:"btn sm",style:"background:#fff;color:#1F1F5C",onclick:()=>prDownload(rv)},"⤓ Word form")));
     v.append(prTracker(rv));
-    if(!admin) v.append(txWinNotice(rv.semesterId,"progress"));
-    v.append(prNextCard(rv));
+    if(!admin) v.append(prWinNotice(rv));
+    if(rv.returnNote&&["draft","joint"].includes(rv.status)) v.append(noticeBar("clay","Returned by the Research Office"+(rv.office?.returnedOn?" on "+txLong(rv.office.returnedOn):"")+": "+rv.returnNote));
+    nextNode=prNextCard(rv); v.append(nextNode);
+    if(admin) v.append(prExtendCard());
+    v.append(el("details",{class:"card tx-card"},el("summary",{},"Purpose and process (from the approved form)"),
+      el("p",{style:"font-size:13.5px"},PR_PURPOSE),el("p",{style:"font-size:13.5px;text-decoration:underline"},PR_FAIR),el("p",{style:"font-size:13.5px"},prProcess(sem))));
 
     /* Section 1 */
     const s1=rv.sec1, ro1=!teamEdit();
@@ -29311,84 +29556,152 @@ async function prEditor(v,code){
         el("div",{class:"k"},"Mode of Study *"),txChoice(s1.mode,[["ft","Full-time"],["pt","Part-time"]],x=>{ s1.mode=x; touchTeam(); },{ro:ro1}),
         el("div",{class:"k"},"Campus / Location *"),inp("campus"),
         el("div",{class:"k"},"Research Project Title"),inp("title")),
-      el("table",{class:"tx-tbl",style:"margin-top:14px"},
+      el("div",{style:"overflow:auto"},el("table",{class:"tx-tbl",style:"margin-top:14px"},
         el("thead",{},el("tr",{},el("th",{},"Supervisory Team"),el("th",{},"Name"),el("th",{},"Email"),el("th",{},"Affiliation"))),
-        el("tbody",{},...[["principal","Principal Supervisor"],["co","Associate/Co-Supervisor"],["other","Additional member / Other (if required)"]].map(([w,l])=>
-          el("tr",{},el("td",{},el("b",{},l)),el("td",{},tIn(w,"name")),el("td",{},tIn(w,"email")),el("td",{},tIn(w,"aff"))))))));
+        el("tbody",{},...[["principal","Principal Supervisor"],["co","Associate Supervisor"],["other","Additional member / Other (if required)"]].map(([w,l])=>
+          el("tr",{},el("td",{},el("b",{},l)),el("td",{},tIn(w,"name")),el("td",{},tIn(w,"email")),el("td",{},tIn(w,"aff")))))))));
 
     /* Section 2 */
     const s2=rv.sec2;
-    const rows=PR_STAGES.map(x=>{
-      const cur=s2.st[x.k]||{};
-      const d=el("input",{type:"date",value:cur.d||"",disabled:ro1||cur.s!=="done"?"disabled":null});
-      d.onchange=()=>{ s2.st[x.k]={...(s2.st[x.k]||{}),d:d.value}; touchTeam(); };
-      const ch=txChoice(cur.s,[["done","Done"],["pending","Pending"],...(x.na?[["na","Not required"]]:[])],val=>{
-        s2.st[x.k]={...(s2.st[x.k]||{}),s:val}; if(val!=="done"){ s2.st[x.k].d=""; d.value=""; } d.disabled=ro1||val!=="done"; touchTeam(); },{ro:ro1});
-      return el("tr",{},el("td",{class:"mono"},x.n),el("td",{},x.t),el("td",{},ch),el("td",{},d));
+    const rows=PR_MS.map(x=>{
+      const cur=s2.ms[x.k]||{};
+      const ch=txChoice(cur.s,[...PR_MSV,...(x.na?[["na","Not required"]]:[])],val=>{ s2.ms[x.k]={...(s2.ms[x.k]||{}),s:val}; touchTeam(); },{ro:ro1});
+      const t=x.chapters?el("div",{},x.t+" ",el("span",{class:"pr-ch"},"(chapters drafted: ",
+        cocInput(s2.chDone,y=>{ s2.chDone=y; touchTeam(); },{ro:ro1,type:"number",attrs:{min:"0",max:"20",style:"width:64px"}})," of ",
+        cocInput(s2.chTotal,y=>{ s2.chTotal=y; touchTeam(); },{ro:ro1,type:"number",attrs:{min:"0",max:"20",style:"width:64px"}}),")")):x.t;
+      return el("tr",{},el("td",{class:"mono"},x.n),el("td",{},t),el("td",{},ch));
     });
-    const fNote=cocArea(s2.freqNote,x=>{ s2.freqNote=x; touchTeam(); },{rows:2,ro:ro1,ph:"Add comment here on number and frequency of meetings"});
+    const wNote=cocArea(s2.writingNote,x=>{ s2.writingNote=x; touchTeam(); },{rows:2,ro:ro1,ph:"e.g. chapters completed, chapter in progress, feedback on drafts"});
+    const fNote=cocArea(s2.freqNote,x=>{ s2.freqNote=x; touchTeam(); },{rows:2,ro:ro1,ph:"Comments on the number and frequency of meetings"});
     const fCh=el("div",{});
     const paintF=()=>fCh.replaceChildren(txChoice(s2.freq,PR_FREQ,x=>{ s2.freq=x; touchTeam(); },{ro:ro1}));
     paintF();
     v.append(el("div",{class:"card tx-card"},
       el("div",{class:"tx-sech"},"Section 2 — Research Project Status"),
-      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},"For each stage of the research project, enter its current status and (if marked Done) the completion date."),
-      el("div",{style:"overflow:auto"},el("table",{class:"tx-tbl"},el("thead",{},el("tr",{},el("th",{},"#"),el("th",{},"Requirement"),el("th",{},"Status"),el("th",{},"Date completed"))),el("tbody",{},...rows))),
-      el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"2.10 How often have the student and supervisory team met this semester?"),fCh,fNote,
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},"For each milestone, mark its current status."),
+      el("div",{style:"overflow:auto"},el("table",{class:"tx-tbl"},el("thead",{},el("tr",{},el("th",{},"#"),el("th",{},"Requirement"),el("th",{},"Status"))),el("tbody",{},...rows))),
+      el("label",{class:"tx-lab"},"Comment on thesis writing (e.g. chapters completed, chapter in progress, feedback on drafts)"),wNote,
+      el("div",{class:"tx-q",style:"margin-top:10px"},el("div",{class:"tx-qh"},"2.7 How often have the student and supervisory team met in Term 1?"),fCh,
+        el("label",{class:"tx-lab"},"Comments"),fNote,
         ro1?"":el("button",{class:"btn ghost xs",style:"margin-top:6px",onclick:async()=>{
           try{ const m=await prMeetingsLine(rv); if(!m){ toast("No meetings are recorded for this student this semester.",true); return; }
             s2.freq=s2.freq||m.freq; s2.freqNote=(txT(s2.freqNote)?txT(s2.freqNote)+"\n":"")+m.txt; fNote.value=s2.freqNote; paintF(); touchTeam(); toast("Filled from the attendance register."); }
           catch(e){ toast(e?.message||"Couldn't read the attendance register.",true); } }},"↺ Fill from the attendance register"))));
 
+    /* The progress meeting */
+    let meetNode=prMeetCard(); v.append(meetNode);
+
     /* Section 3 */
-    const s3=rv.sec3;
-    v.append(el("div",{class:"card tx-card"},
-      el("div",{class:"tx-sech"},"Section 3 — Supervisory Team to Complete"),
-      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},"The supervisory team should complete the questions in this part of the form. The same questions are used in Section 3 and Section 4, aiming to compare the perspectives of students and the supervisory team."),
-      ...PR_Q.map((q,i)=>{
-        s3[q.k]=s3[q.k]||{};
-        return el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"3."+(i+1)+" "+q.t),
-          txChoice(s3[q.k].v,q.opts,x=>{ s3[q.k].v=x; touchTeam(); },{ro:ro1,stack:q.opts.length===2}),
-          el("label",{class:"tx-lab"},"Principal supervisor — comment"),
-          ro1?txRO(s3[q.k].c):cocArea(s3[q.k].c,x=>{ s3[q.k].c=x; touchTeam(); },{rows:2,ph:"Add comment here"}),
-          prNeedCo(rv)?el("label",{class:"tx-lab"},"Associate supervisor — insights"+(rv.sec1?.team?.co?.name?" ("+rv.sec1.team.co.name+")":"")):"",
-          prNeedCo(rv)?(coEdit()?cocArea(rv.coSec3[q.k],x=>{ rv.coSec3[q.k]=x; touchCo(); },{rows:2,ph:"Add your insights here"}):txRO(rv.coSec3[q.k],"No insights added.")):"",
-          rv.sec4?.[q.k]?.v&&rv.status!=="withstudent"?el("div",{class:"tx-cmp"},el("span",{class:"muted"},"Student (4."+(i+1)+"): "),el("b",{},prOptLabel(q,rv.sec4[q.k].v)),
-            prOptLabel(q,rv.sec4[q.k].v)!==prOptLabel(q,s3[q.k].v)&&s3[q.k].v?el("span",{class:"pill pending",style:"margin-left:8px"},"differs from the team's view"):""):"");
-      })));
+    const ro3=!s3Edit();
+    const qctx={ro:ro3,role:myRole,name:S.userName||"",onChange:touchQ};
+    const s3card=el("div",{class:"card tx-card"},
+      el("div",{class:"tx-sech"},"Section 3 — Progress Review (completed jointly)"),
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},PR_S3_INTRO),
+      rv.status==="draft"?noticeBar("blue",(admin||isP)?"Section 3 opens to "+(rv.name||"the student")+" when you finish Sections 1–2 and book the meeting. You can start answers now; the student will see them.":"Section 3 opens once the principal supervisor has completed Sections 1–2."):"",
+      rv.status==="joint"?noticeBar("blue",rv.meet?.approach==="during"?"You are completing this together during the meeting. "+(rv.name||"The student")+" can type into the same answers from their link — changes appear here within a few seconds.":
+        (rv.studentReadyAt?(rv.name||"The student")+" finished drafting on "+cocDT(rv.studentReadyAt)+". Review and edit the answers, then discuss them at the meeting.":(rv.name||"The student")+" is drafting Section 3 from their link. You can edit any answer; agree the final wording at the meeting.")):"",
+      ...PR_Q.map(q=>prQNode(rv,q,qctx)));
+    v.append(s3card);
 
     /* Section 4 */
-    const s4done=rv.status!=="draft"&&rv.status!=="withstudent";
     v.append(el("div",{class:"card tx-card"},
-      el("div",{class:"tx-sech"},"Section 4 — Student to Complete"),
-      !s4done?el("p",{class:"muted",style:"margin:0"},rv.status==="withstudent"
-        ?"Shared with "+(rv.name||"the student")+" on "+cocDay(rv.sharedAt)+". Their answers appear here when they submit Section 4."
-        :"The student completes this section from their link once you share the form with them.")
-      :el("div",{},...PR_Q.map((q,i)=>el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"4."+(i+1)+" "+q.t),
-        el("div",{},el("b",{},prOptLabel(q,rv.sec4[q.k]?.v)||"—")),txRO(rv.sec4[q.k]?.c,"No comment."))),
-        el("p",{class:"muted",style:"font-size:12.5px;margin:6px 0 0"},"Submitted by the student "+cocDT(rv.studentDoneAt)+"."))));
-
-    /* Section 5 */
-    v.append(el("div",{class:"card tx-card"},
-      el("div",{class:"tx-sech"},"Section 5 — Declarations & Signatures"),
+      el("div",{class:"tx-sech"},"Section 4 — Declarations & Signatures"),
       el("p",{style:"font-size:13.5px;margin:0 0 12px"},PR_DECL),
       el("div",{class:"tx-signs"},...prSigns(rv).map(([slot,f,label])=>{
-        const mine=winOK()&&rv.status==="studentdone"&&!rv[f]?.img&&((slot==="P"&&isP)||(slot==="C"&&isC));
+        const mine=winOK()&&rv.status==="signing"&&!rv[f]?.img&&((slot==="P"&&isP)||(slot==="C"&&isC));
         const who=slot==="S"?rv.name:slot==="P"?(rv.sec1?.team?.principal?.name||""):(rv.sec1?.team?.co?.name||"");
         return el("div",{class:"tx-sign"},el("div",{class:"k"},label),el("div",{class:"muted",style:"font-size:12.5px"},who),
           rv[f]?.img?cocSigView(rv[f]):mine?el("button",{class:"btn sm",onclick:()=>prSign(slot)},"✎ Sign"):
-            el("span",{class:"muted",style:"font-size:12.5px"},rv.status==="studentdone"?(slot==="S"?"Waiting for the student (signs from their link)":"Waiting to sign"):"Signs after Section 4 and your meeting"));
+            el("span",{class:"muted",style:"font-size:12.5px"},rv.status==="signing"?(slot==="S"?"Waiting for the student (signs from their link)":"Waiting to sign"):"Signing opens once Section 3 is locked"));
       }))));
+
+    /* Section 5 */
+    if(["submitted","closed"].includes(rv.status)||admin) v.append(prOfficeCard());
 
     /* the archive */
     v.append(archiveCard(rv.id||code,{upload:admin||isP||isC,title:"Preserved copies",uploadTitle:"Uploaded copy",
       meta:{kind:"progress",refId:rv.id||code,semesterId:rv.semesterId,studentDocId:rv.studentDocId,memberUids:rv.memberUids||[]},
-      empty:"The signed Word form is archived here automatically once everyone has signed. You can also upload a scanned paper copy."}));
+      empty:"The signed Word form is archived here automatically once everyone has signed, and again when the office finalises Section 5. You can also upload a scanned paper copy."}));
 
-    /* history */
     if((rv.history||[]).length) v.append(el("details",{class:"card tx-card"},el("summary",{},"History"),
       el("ul",{class:"tx-hist"},...(rv.history||[]).slice().reverse().map(h=>el("li",{},el("span",{class:"mono muted"},cocDT(h.at)),"  ",h.what,h.by?el("span",{class:"muted"}," — "+h.by):"")))));
     v.append(el("div",{class:"coc-bar"},save.node,el("span",{style:"flex:1"}),...prActions(rv)));
+
+    /* follow the student's typing while Section 3 is open */
+    if(["joint","signing"].includes(rv.status)) follow=prFollow(v,rv.id||code,()=>rv,dirtyQ,{
+      onQ:(q,node)=>{ const n=prQNode(rv,q,{...qctx,ro:!s3Edit()}); if(node){ node.replaceWith(n); n.classList.add("pr-flash"); } },
+      onStatus:fresh=>{ const was=rv.status; Object.assign(rv,fresh); rv.sec3=rv.sec3||{}; rv.meet=rv.meet||{}; rv.meet.att=rv.meet.att||{}; rv.office=rv.office||{}; rv.studentMeet=rv.studentMeet||{};
+        toast(was!==rv.status?"This report has moved on: "+PR_STATUS[prStatusKey(rv)].label+".":"A signature was added."); draw(); },
+      onOther:()=>{ rv.meet.att=rv.meet?.att||{}; if(!meetNode.contains(document.activeElement)){ const n=prMeetCard(); meetNode.replaceWith(n); meetNode=n; } },
+      hold:f=>f==="meet"&&(dirtyMain||meetNode.contains(document.activeElement))});
+  }
+
+  /* the progress meeting: booked before Section 3 opens, confirmed before it locks */
+  function prMeetCard(){
+    const mt=rv.meet, ro=!teamEdit(), sm=rv.studentMeet||{};
+    const card=el("div",{class:"card tx-card pr-meet"});
+    const lnk=cocInput(mt.link,x=>{ mt.link=x; touchTeam(); },{ro,ph:"https://teams.microsoft.com/…"});
+    card.append(el("div",{class:"tx-cardh"},el("h3",{},"The progress meeting"),
+      mt.heldOn?el("span",{class:"pill approved"},"Held "+txLong(mt.heldOn)):mt.plannedAt?el("span",{class:"pill blue"},"Booked"):el("span",{class:"pill none"},"Not booked")),
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px"},"Section 3 is completed with the student at this meeting. Book it before opening Section 3; confirm it was held before locking Section 3 for signatures."),
+      el("div",{class:"coc-kv"},
+        el("div",{class:"k"},"Date and time *"),cocInput(mt.plannedAt,x=>{ mt.plannedAt=x; touchTeam(); },{ro,type:"datetime-local",onChange:true}),
+        el("div",{class:"k"},"Mode"),txChoice(mt.mode,PR_MODE,x=>{ mt.mode=x; touchTeam(); },{ro}),
+        el("div",{class:"k"},"Meeting link"),el("div",{},lnk,ro?"":el("button",{class:"btn ghost xs",style:"margin-top:4px",onclick:async()=>{
+          try{ const m=await prMeetingsLine(rv); if(m?.link){ mt.link=m.link; lnk.value=m.link; touchTeam(); } else toast("No consultation link is set for this student.",true); }catch(e){} }},"↺ Use the consultation link")),
+        el("div",{class:"k"},"Section 3 completed *"),txChoice(mt.approach,PR_APPROACH,x=>{ mt.approach=x; touchTeam(); },{ro,stack:true})));
+    if(rv.status!=="draft"){
+      const att=mt.att, roH=!((admin||isP)&&["joint"].includes(rv.status)&&winOK());
+      card.append(el("div",{class:"tx-q",style:"margin-top:8px"},el("div",{class:"tx-qh"},"Confirm the meeting"),
+        el("div",{class:"coc-kv"},
+          el("div",{class:"k"},"Held on *"),cocInput(mt.heldOn,x=>{ mt.heldOn=x; touchTeam(); },{ro:roH,type:"date",onChange:true,attrs:{max:prToday()}}),
+          el("div",{class:"k"},"Present"),el("div",{class:"row",style:"gap:14px"},
+            cocCheck(!!att.S,"Student *",on=>{ att.S=on; touchTeam(); },{ro:roH}),
+            cocCheck(!!att.P,"Principal supervisor",on=>{ att.P=on; touchTeam(); },{ro:roH}),
+            prNeedCo(rv)?cocCheck(!!att.C,"Associate supervisor",on=>{ att.C=on; touchTeam(); },{ro:roH}):"")),
+        el("div",{class:"muted",style:"font-size:12.5px;margin-top:6px"},"The student says: ",
+          el("b",{},sm.held==="y"?"we have met"+(sm.on?" on "+txLong(sm.on):""):sm.held==="n"?"we have not met yet":"(not answered yet)"))));
+    }
+    return card;
+  }
+  /* a single report kept open past the closing time */
+  function prExtendCard(){
+    const inp=el("input",{type:"datetime-local",value:cocLocalIn(rv.extendTo||0)});
+    const ms=()=>inp.value?new Date(inp.value).getTime():0;
+    return el("details",{class:"card tx-card",...(rv.extendTo>Date.now()||!txOpen(rv.semesterId,"progress")?{open:"open"}:{})},
+      el("summary",{},"Office: extend this report"+(rv.extendTo>Date.now()?" — extended to "+cocDT(rv.extendTo):"")),
+      el("p",{class:"muted",style:"margin:8px 0 10px;font-size:13px"},"Keeps this one report open for the supervisors and the student after the progress-report window closes (for example, when the meeting had to move). "+txWinText(sem,"progress")+"."),
+      el("div",{class:"row",style:"gap:10px;align-items:flex-end"},el("div",{class:"field"},el("label",{},"Open for this report until"),inp),
+        el("button",{class:"btn sm",onclick:async()=>{ const t=ms(); if(!t||t<=Date.now()){ toast("Choose a time in the future.",true); return; }
+          await setStatus({extendTo:t},"extended to "+cocDT(t)+" by the office"); toast("Extended."); }},"Save extension"),
+        rv.extendTo?el("button",{class:"btn ghost sm",onclick:async()=>{ await setStatus({extendTo:0},"extension removed"); }},"Remove"):""));
+  }
+  /* Section 5 — Office use only */
+  function prOfficeCard(){
+    const o=rv.office, ro=!officeEdit();
+    if(!o.receivedOn&&rv.submittedAt&&!ro) o.receivedOn=ymdOf(new Date(rv.submittedAt));
+    if(!o.differ&&!ro) o.differ=PR_Q.some(q=>rv.sec3?.[q.k]?.differ)?"y":"n";
+    const kv=(k,v)=>[el("div",{class:"k"},k),v];
+    const card=el("div",{class:"card tx-card"},
+      el("div",{class:"tx-sech"},"Section 5 — Office Use Only"),
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},"To be completed by the Research Office. Not to be completed by the student or supervisory team."));
+    if(!["submitted","closed"].includes(rv.status)){ card.append(el("p",{class:"muted",style:"margin:0"},"The office completes this section once the principal supervisor submits the report.")); return card; }
+    card.append(el("div",{class:"coc-kv"},
+      ...kv("Date received",cocInput(o.receivedOn,x=>{ o.receivedOn=x; touchOffice(); },{ro,type:"date",onChange:true})),
+      ...kv("Report complete (Sections 1–4 filled and signed)",el("div",{},txChoice(o.complete,[["y","Yes"],["n","No – return to the supervisor"]],x=>{ o.complete=x; touchOffice(); },{ro}),
+        o.returnedOn?el("div",{class:"muted",style:"font-size:12.5px;margin-top:4px"},"Last returned to the supervisor on "+txLong(o.returnedOn)+"."):"")),
+      ...kv("Differing views noted in Section 3",el("div",{},txChoice(o.differ,[["y","Yes"],["n","No"]],x=>{ o.differ=x; touchOffice(); },{ro}),
+        el("div",{class:"muted",style:"font-size:12.5px;margin-top:4px"},PR_Q.filter(q=>rv.sec3?.[q.k]?.differ).map(q=>q.n).join(", ")?"Flagged in the report: "+PR_Q.filter(q=>rv.sec3?.[q.k]?.differ).map(q=>q.n).join(", "):"None flagged in the report."))),
+      ...kv("Outcome *",txChoice(o.outcome,PR_OUTCOME,x=>{ o.outcome=x; touchOffice(); },{ro,stack:true})),
+      ...kv("Actions and follow-up date",el("div",{},ro?txRO(o.actions,"—"):cocArea(o.actions,x=>{ o.actions=x; touchOffice(); },{rows:2,ph:"Actions agreed"}),
+        el("div",{style:"margin-top:6px"},cocInput(o.followUp,x=>{ o.followUp=x; touchOffice(); },{ro,type:"date",onChange:true})))),
+      ...kv("Reviewed by (name and role) *",cocInput(o.reviewedBy,x=>{ o.reviewedBy=x; touchOffice(); },{ro,ph:"e.g. Jane Citizen, Research Office Coordinator"})),
+      ...kv("Signature and date",o.sign?.img?cocSigView(o.sign):ro?el("span",{class:"muted"},"Not signed"):el("button",{class:"btn sm",onclick:async()=>{
+        const sig=await cocSignDialog({title:"Sign Section 5 — Research Office",name:txT(o.reviewedBy).split(",")[0]||S.userName||"",declaration:"I have reviewed this MRes Thesis Progress Report for the Research Office.",intro:"Sign once Section 5 is complete."});
+        if(!sig) return; o.sign=sig; touchOffice(); await flush(); draw(); }},"✎ Sign")),
+      ...kv("Recorded in student record",el("div",{class:"row",style:"gap:10px"},cocCheck(o.recorded==="y","Yes",on=>{ o.recorded=on?"y":""; if(on&&!o.recordedOn) o.recordedOn=prToday(); touchOffice(); draw(); },{ro}),
+        o.recorded==="y"?cocInput(o.recordedOn,x=>{ o.recordedOn=x; touchOffice(); },{ro,type:"date",onChange:true}):""))));
+    return card;
   }
 
   /* the one thing to do next, said plainly */
@@ -29396,51 +29709,94 @@ async function prEditor(v,code){
     const k=prStatusKey(rv);
     let t="", tone="blue";
     if(k==="draft"){ const m=prMissingTeam(rv);
-      t=(admin||isP)?(m.length?"Complete Sections 1–3, then share the form with "+(rv.name||"the student")+". Still to do: "+m.join("; ")+".":"Sections 1–3 are complete. "+(prNeedCo(rv)?"Check the associate supervisor has added their insights, then share":"Share")+" the form with the student.")
-        :isC?"Add your insights beside each Section 3 question. The principal supervisor shares the form with the student when the team is ready.":"The supervisors are completing Sections 1–3."; tone=m.length?"amber":"blue"; }
-    else if(k==="withstudent") t="Waiting for "+(rv.name||"the student")+" to complete Section 4 from their link.";
-    else if(k==="studentdone") t="Section 4 is in. Meet with "+(rv.name||"the student")+" to discuss the review, then everyone signs Section 5 ("+prSigns(rv).filter(([,f])=>rv[f]?.img).length+" of "+prSigns(rv).length+" signed).";
-    else if(k==="complete") t=rv.archiveId?"Signed by everyone. The Word form is archived"+(rv.sentAt?" and the Research Office was notified on "+cocDay(rv.sentAt):" — send it to the Research Office")+".":"Signed by everyone.";
-    else if(k==="received") t="Received by the Research Office on "+cocDay(rv.receivedAt)+(rv.receivedBy?" ("+rv.receivedBy+")":"")+". Nothing more to do.";
+      t=(admin||isP)?(m.length?"Complete Sections 1–2 and book the progress meeting, then open Section 3 to "+(rv.name||"the student")+". Still to do: "+m.join("; ")+".":"Sections 1–2 are complete and the meeting is booked. Open Section 3 — the student gets their link.")
+        :"The principal supervisor is completing Sections 1–2. You can edit Section 3 with the student once it opens."; tone=m.length?"amber":"blue"; }
+    else if(k==="joint"){ const m=prMissingLock(rv);
+      t=(admin||isP)?(m.length?"Complete Section 3 with "+(rv.name||"the student")+" and confirm the meeting, then lock Section 3 for signatures. Still to do: "+m.join("; ")+".":"Section 3 is complete and the meeting is confirmed. Lock Section 3 so everyone can sign.")
+        :isC?"Add to or edit Section 3 with the student and the principal supervisor. The principal supervisor locks it for signatures after the meeting.":"Section 3 is being completed jointly."; tone=m.length?"amber":"blue"; }
+    else if(k==="signing") t="Section 3 is locked. Everyone signs Section 4 ("+prSigns(rv).filter(([,f])=>rv[f]?.img).length+" of "+prSigns(rv).length+" signed). If something needs changing, the principal supervisor unlocks Section 3 — the signatures are then cleared.";
+    else if(k==="signed"){ t=(admin||isP)?"Signed by everyone. Submit the report to the Research Office.":"Signed by everyone. The principal supervisor submits it to the Research Office."; tone="amber"; }
+    else if(k==="submitted") t=admin?"Submitted by "+(rv.submittedBy||"the principal supervisor")+" on "+cocDay(rv.submittedAt)+". Complete Section 5, then finalise — or return it to the supervisor.":"Submitted to the Research Office on "+cocDay(rv.submittedAt)+". The office completes Section 5.";
+    else if(k==="closed"){ t="Finalised by the Research Office on "+cocDay(rv.closedAt)+". Outcome: "+((PR_OUTCOME.find(x=>x[0]===rv.office?.outcome)||[])[1]||"—")+"."; tone="green"; }
     return noticeBar(tone,t);
   }
   function prActions(rv){
     const a=[], k=prStatusKey(rv);
-    if(!winOK()){ if(rv.archiveId) a.push(el("button",{class:"btn ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Signed copy")); return a; }
-    if(k==="draft"&&(admin||isP)) a.push(el("button",{class:"btn",onclick:async()=>{
-      await flush(); const m=prMissingTeam(rv);
-      if(m.length){ toast("Still to do: "+m[0]+(m.length>1?" (+"+(m.length-1)+" more)":""),true); return; }
-      await setStatus({status:"withstudent",sharedAt:Date.now()},"shared with the student"); prEmailStudent(rv); }},"Share with the student →"));
-    if(k==="withstudent"){
-      a.push(el("button",{class:"btn ghost",onclick:()=>prEmailStudent(rv)},"✉ Email the link again"),
-        el("button",{class:"btn ghost",onclick:()=>{ navigator.clipboard?.writeText(prLink(rv.code||rv.id)).then(()=>toast("Link copied."),()=>toast(prLink(rv.code||rv.id))); }},"⧉ Copy link"));
-      if(admin||isP) a.push(el("button",{class:"btn ghost",onclick:()=>setStatus({status:"draft"},"taken back to edit before the student submitted")},"↶ Take back to edit"));
+    const signed=prSigns(rv).filter(([,f])=>rv[f]?.img).length;
+    if(winOK()){
+      if(k==="draft"&&(admin||isP)) a.push(el("button",{class:"btn",onclick:async()=>{
+        await flush(); const m=prMissingTeam(rv);
+        if(m.length){ toast("Still to do: "+m[0]+(m.length>1?" (+"+(m.length-1)+" more)":""),true); return; }
+        await setStatus({status:"joint",openedAt:Date.now(),returnNote:rv.returnNote||""},"Section 3 opened — link sent to the student"); prEmailStudent(rv,"open"); }},"Open Section 3 and send the link →"));
+      if(k==="joint"){
+        a.push(el("button",{class:"btn ghost",onclick:()=>prEmailStudent(rv,"open")},"✉ Email the link again"),
+          el("button",{class:"btn ghost",onclick:()=>{ navigator.clipboard?.writeText(prLink(rv.code||rv.id)).then(()=>toast("Link copied."),()=>toast(prLink(rv.code||rv.id))); }},"⧉ Copy the student’s link"));
+        if(admin||isP){
+          a.push(el("button",{class:"btn ghost",onclick:()=>modal("Close Section 3 to the student?",el("p",{class:"muted",style:"margin:0"},"The report goes back to Sections 1–2. The student can still open their link but can’t edit Section 3 until you open it again. Nothing is lost."),
+            async()=>{ await setStatus({status:"draft"},"taken back to Sections 1–2"); return true; },"Take back")},"↶ Back to Sections 1–2"));
+          a.push(el("button",{class:"btn",onclick:async()=>{
+            await flush(); const m=prMissingLock(rv);
+            if(m.length){ toast("Still to do: "+m[0]+(m.length>1?" (+"+(m.length-1)+" more)":""),true); return; }
+            modal("Lock Section 3 for signatures?",el("p",{class:"muted",style:"margin:0"},"Nobody — including "+(rv.name||"the student")+" — can change Section 3 while it is locked. Everyone then signs Section 4. If anything needs changing later, you can unlock it; the signatures are cleared."),
+              async()=>{ await setStatus({status:"signing",lockedAt:Date.now(),returnNote:""},"Section 3 locked for signatures"); prEmailStudent(rv,"sign"); return true; },"Lock and collect signatures");
+          }},"Lock Section 3 → signatures"));
+        }
+      }
+      if(k==="signing"){
+        if(!rv.signS?.img) a.push(el("button",{class:"btn ghost",onclick:()=>prEmailStudent(rv,"sign")},"✉ Ask the student to sign"));
+        if(admin||isP) a.push(el("button",{class:"btn ghost",onclick:()=>prUnlock()},"↶ Unlock Section 3"));
+      }
+      if(k==="signed"){
+        if(admin||isP) a.push(el("button",{class:"btn ghost",onclick:()=>prUnlock()},"↶ Unlock Section 3"));
+        if(rv.archiveId) a.push(el("button",{class:"btn ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Signed copy"));
+        if(!rv.archiveId&&(admin||isP||isC)) a.push(el("button",{class:"btn ghost",onclick:async()=>{ try{ rv=await prArchive(rv); draw(); }catch(e){ toast(e?.message||"Couldn't archive.",true); } }},"Archive the signed form"));
+        if(admin||isP) a.push(el("button",{class:"btn",onclick:()=>modal("Submit to the Research Office?",
+          el("div",{},el("p",{class:"muted",style:"margin:0 0 8px"},"The report is submitted in the hub and the office is notified. You can also email the signed Word form, as the approved form asks."),
+            el("p",{class:"muted",style:"margin:0"},"After submitting, only the Research Office can change the report (or return it to you).")),
+          async()=>{ await setStatus({status:"submitted",submittedAt:Date.now(),submittedBy:S.userName||""},"submitted to the Research Office"); prSendOffice(rv); return true; },"Submit and email the office")},"Submit to the Research Office →"));
+      }
     }
-    if(k==="complete"&&rv.archiveId){
-      a.push(el("button",{class:"btn ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Signed copy"));
-      if(admin||isP||isC) a.push(el("button",{class:"btn",onclick:()=>prSendOffice(rv)},rv.sentAt?"✉ Email the Research Office again":"✉ Send to the Research Office"));
-      if(admin) a.push(el("button",{class:"btn blue",onclick:()=>setStatus({received:true,receivedAt:Date.now(),receivedBy:S.userName||"Research Office"},"received by the Research Office")},"✓ Mark received"));
+    if(["submitted","closed"].includes(k)&&rv.archiveId) a.push(el("button",{class:"btn ghost",onclick:()=>archiveDownload(rv.archiveId)},"⤓ Archived copy"));
+    if(k==="submitted"&&admin){
+      a.push(el("button",{class:"btn ghost",style:"color:var(--clay-ink)",onclick:()=>{
+        const note=el("textarea",{rows:"3",placeholder:"What needs completing or correcting"});
+        modal("Return to the supervisor?",el("div",{},el("p",{class:"muted",style:"margin:0 0 8px"},"Section 5 is marked “No – returned to supervisor” with today’s date. The report goes back to Section 3 and every signature is cleared, so everyone signs again."),note),
+          async()=>{ if(!txT(note.value)){ toast("Say what needs completing.",true); return false; }
+            rv.office.complete="n"; rv.office.returnedOn=prToday();
+            await setStatus({status:"joint",office:rv.office,returnNote:txT(note.value),signS:null,signP:null,signC:null,archiveId:"",archivedAt:0},"returned to the supervisor: "+txT(note.value));
+            const P=staffById(rv.principalUid), C=staffById(rv.coUid);
+            openEmail(emailsOf(P).join(","),"Returned: MRes Thesis Progress Report — "+(rv.name||""),"Dear "+(P?.name||"colleague")+",\n\nThe MRes Thesis Progress Report for "+(rv.name||"")+" ("+(rv.sid||"")+") has been returned to you:\n\n"+txT(note.value)+"\n\nSection 3 is open again; please update it with "+(rv.name||"the student")+", lock it and collect the signatures again.\n\n"+apHubUrl()+"\n\nKind regards,\nResearch Office",emailsOf(C).join(","));
+            return true; },"Return");
+      }},"↶ Return to the supervisor"));
+      a.push(el("button",{class:"btn",onclick:async()=>{
+        await flush(); const o=rv.office, m=[];
+        if(!o.receivedOn) m.push("date received"); if(o.complete!=="y") m.push("report complete: Yes (or return it)"); if(!o.differ) m.push("differing views");
+        if(!o.outcome) m.push("outcome"); if(!txT(o.reviewedBy)) m.push("reviewed by"); if(!o.sign?.img) m.push("signature");
+        if(m.length){ toast("Section 5 still needs: "+m.join(", ")+".",true); return; }
+        await setStatus({status:"closed",closedAt:Date.now(),office:o},"finalised by the Research Office — "+((PR_OUTCOME.find(x=>x[0]===o.outcome)||[])[1]||""));
+        try{ rv=await prArchive(rv,true,"Office copy"); toast("Finalised — the completed form (with Section 5) is archived."); draw(); }catch(e){ toast("Finalised. Archiving failed: "+(e?.message||e),true); }
+      }},"✓ Finalise"));
     }
-    if(k==="complete"&&!rv.archiveId&&(admin||isP||isC)) a.push(el("button",{class:"btn",onclick:async()=>{ try{ rv=await prArchive(rv); draw(); }catch(e){ toast(e?.message||"Couldn't archive.",true); } }},"Archive the signed form"));
-    if(k==="received"&&admin) a.push(el("button",{class:"btn ghost",onclick:()=>setStatus({received:false,receivedAt:0,receivedBy:""},"receipt withdrawn")},"Undo received"));
-    if((k==="studentdone"||k==="complete")&&(admin||isP)) a.push(el("button",{class:"btn ghost",onclick:()=>{
-      modal("Reopen this review?",el("p",{class:"muted",style:"margin:0"},"The review goes back to the supervisors to edit. Every signature is cleared and everyone signs again once the student has resubmitted Section 4. Copies already archived stay in the archive."),
-        async()=>{ await setStatus({status:"draft",signP:null,signC:null,signS:null,completedAt:0,archiveId:"",archivedAt:0,sentAt:0},"reopened — signatures cleared"); return true; },"Reopen");
-    }},"Reopen"));
-    if(admin) a.push(el("button",{class:"btn ghost",style:"color:var(--clay-ink)",onclick:()=>confirmDelete("progressReviews",rv.id||code,"this progress review",
+    if(k==="closed"&&admin) a.push(el("button",{class:"btn ghost",onclick:()=>setStatus({status:"submitted",closedAt:0},"reopened by the office")},"Reopen Section 5"));
+    if(admin) a.push(el("button",{class:"btn ghost",style:"color:var(--clay-ink)",onclick:()=>confirmDelete("progressReviews",rv.id||code,"this progress report",
       async()=>{ await DB.remove("progressReviews",rv.id||code); toast("Deleted. Archived copies are kept."); back(); },true)},"Delete"));
     return a;
   }
+  function prUnlock(){
+    modal("Unlock Section 3?",el("p",{class:"muted",style:"margin:0"},"Section 3 opens again to everyone, including "+(rv.name||"the student")+". Every signature is cleared and everyone signs again once you lock it. Copies already archived stay in the archive."),
+      async()=>{ await setStatus({status:"joint",signP:null,signC:null,signS:null,archiveId:"",archivedAt:0},"Section 3 unlocked — signatures cleared"); return true; },"Unlock");
+  }
   async function prSign(slot){
     const f="sign"+slot, who=slot==="P"?"Principal Supervisor":"Associate Supervisor";
-    const sig=await cocSignDialog({title:"Sign Section 5 — "+who,name:S.userName||"",declaration:PR_DECL,
-      intro:"Sign once you have met "+(rv.name||"the student")+" and discussed this review."});
+    const sig=await cocSignDialog({title:"Sign Section 4 — "+who,name:S.userName||"",declaration:PR_DECL,
+      intro:"Sign once you have met "+(rv.name||"the student")+" and agreed Section 3."});
     if(!sig) return;
     try{
       const fresh=await DB.get("progressReviews",rv.id||code)||rv;   // the student may have signed meanwhile
+      if(fresh.status!=="signing"){ toast("This report has changed — it is no longer waiting for signatures.",true); rv={...rv,...fresh}; draw(); return; }
       const next={...fresh,[f]:sig}, done=prAllSigned(next);
-      const p={[f]:sig,history:txHist(fresh,who.toLowerCase()+" signed"),...(done?{status:"complete",completedAt:Date.now()}:{})};
-      await prPatch(rv.id||code,p); rv={...fresh,...p};
+      const p={[f]:sig,history:txHist(fresh,who.toLowerCase()+" signed"),...(done?{status:"signed",signedAt:Date.now()}:{})};
+      await prPatch(rv.id||code,p); rv={...rv,...fresh,...p};
       if(done){ try{ rv=await prArchive(rv,true); toast("Signed by everyone — the Word form is archived."); }catch(e){ toast("Signed. Archiving failed: "+(e?.message||e),true); } }
       else toast("Signed.");
       draw();
@@ -29451,30 +29807,34 @@ async function prEditor(v,code){
 
 function prTracker(rv){
   const k=prStatusKey(rv);
-  const order=["draft","withstudent","studentdone","complete","received"];
-  const at=order.indexOf(k)+(k==="complete"&&rv.archiveId?1:0);
-  const steps=[["Sections 1–3","Supervisors"],["Section 4","Student"],["Meet & sign","Section 5"],["Archived","Word form"],["Received","Research Office"]];
-  return el("div",{class:"tx-steps ui"},...steps.map(([a,b],i)=>el("div",{class:"tx-st"+(i<at||(i===at&&k==="received")?" done":i===at?" now":"")},
-    el("span",{class:"n"},i<at||(i===at&&k==="received")?"✓":String(i+1)),el("div",{},el("b",{},a),el("small",{},b)))));
+  const order=["draft","joint","signing","signed","submitted","closed"];
+  const at=Math.min(order.indexOf(k),4)+(k==="closed"?1:0);
+  const steps=[["Sections 1–2","Principal supervisor"],["Section 3","Student + supervisors"],["Section 4","Everyone signs"],["Submit","To the Research Office"],["Section 5","Research Office"]];
+  return el("div",{class:"tx-steps ui"},...steps.map(([a,b],i)=>el("div",{class:"tx-st"+(i<at?" done":i===at?" now":"")},
+    el("span",{class:"n"},i<at?"✓":String(i+1)),el("div",{},el("b",{},a),el("small",{},b)))));
 }
-function prEmailStudent(rv){
-  const sem=semOf(rv.semesterId), t=rv.sec1?.team||{};
+function prEmailStudent(rv,why){
+  const sem=semOf(rv.semesterId), t=rv.sec1?.team||{}, mt=rv.meet||{};
   const first=String(rv.name||"").split(/\s+/)[0]||"";
   const team=[t.principal?.name,t.co?.name].filter(Boolean).join(" and ");
-  openEmail(rv.studentEmail||"","Your MRes Progress Review — "+(sem?.label||"")+" (RES906)",
-    "Dear "+first+",\n\n"+
-    "We have completed the supervisors' part of your MRes Progress Review for "+(sem?.label||"this semester")+". Please open the form, read Sections 1–3, then complete Section 4 — your own view of the semester — and submit it:\n\n"+
-    prLink(rv.code||rv.id)+"\n\n"+
-    "You will be asked for your student ID. If the link doesn't open, go to the hub and use the code "+apFmt(rv.code||rv.id)+".\n\n"+
-    "Once you have submitted Section 4 we will meet to discuss the review. After the meeting you sign Section 5 from the same link"+(team?", and "+team+" sign in the hub":"")+". "+
-    "The signed form then goes to the Research Office.\n\nKind regards,\n"+(S.userName||t.principal?.name||""),
-    emailsOf(staffById(rv.coUid)).join(","));
+  const link=prLink(rv.code||rv.id);
+  const meetLine=mt.plannedAt?"Our progress meeting is on "+prWhen(mt.plannedAt)+((PR_MODE.find(x=>x[0]===mt.mode)||[])[1]?" ("+PR_MODE.find(x=>x[0]===mt.mode)[1].toLowerCase()+")":"")+(mt.link?":\n"+mt.link:".")+"\n\n":"";
+  const how=mt.approach==="during"
+    ?"We will complete Section 3 of the report together during the meeting. Please have the link open during the meeting — you can type into the answers and we will agree the wording together. You are welcome to read Sections 1–2 beforehand."
+    :"Before the meeting, please open the report, read Sections 1–2 and draft your answers to Section 3. We will read them, may edit them, and agree the final wording with you at the meeting. Where our views differ, both are recorded. Press “My input is ready” when you have finished.";
+  const body=why==="sign"
+    ?"Dear "+first+",\n\nThank you for meeting with us. Section 3 of your MRes Thesis Progress Report is now final. Please open the report, read it through, and sign Section 4:\n\n"+link+"\n\n"+
+      "If anything does not reflect our discussion, please don't sign — reply to this email and we will reopen Section 3.\n\nKind regards,\n"+(S.userName||t.principal?.name||"")
+    :"Dear "+first+",\n\nYour MRes Thesis Progress Report for "+(sem?.label||"this term")+" is ready for Section 3, which we complete together.\n\n"+meetLine+how+"\n\n"+link+"\n\n"+
+      "You will be asked for your student ID. If the link doesn't open, go to the hub and use the code "+apFmt(rv.code||rv.id)+".\n\n"+
+      "After the meeting we lock Section 3, and you sign Section 4 from the same link"+(team?" — "+team+" sign in the hub":"")+". The signed report then goes to the Research Office.\n\nKind regards,\n"+(S.userName||t.principal?.name||"");
+  openEmail(rv.studentEmail||"",(why==="sign"?"Please sign: ":"")+"Your MRes Thesis Progress Report — "+(sem?.label||"")+" (RES906)",body,emailsOf(staffById(rv.coUid)).join(","));
 }
-async function prArchive(rv,quiet){
+async function prArchive(rv,quiet,tag){
   const blob=prDocx(rv);
   const res=await archivePut(blob,{kind:"progress",refId:rv.id||rv.code,semesterId:rv.semesterId,studentDocId:rv.studentDocId,
-    title:"MRes Progress Review Form — signed",fileName:prFileName(rv),mime:DOCX_MIME,memberUids:rv.memberUids||[]});
-  const p={archiveId:res.id,archivedAt:Date.now(),history:txHist(rv,"signed Word form archived")};
+    title:"MRes Thesis Progress Report — "+(tag?tag.toLowerCase()+" (Section 5 completed)":"signed"),fileName:prFileName(rv,tag),mime:DOCX_MIME,memberUids:rv.memberUids||[]});
+  const p={archiveId:res.id,archivedAt:Date.now(),history:txHist(rv,(tag?"office copy":"signed Word form")+" archived")};
   await prPatch(rv.id||rv.code,p);
   if(!quiet) toast("Archived.");
   return {...rv,...p};
@@ -29482,18 +29842,19 @@ async function prArchive(rv,quiet){
 async function prSendOffice(rv){
   const sem=semOf(rv.semesterId);
   try{ const {blob,head}=await archiveGet(rv.archiveId); saveBlob(blob,head.fileName||prFileName(rv)); }catch(e){ saveBlob(prDocx(rv),prFileName(rv)); }
-  openEmail(researchOfficeEmail(sem)||"research.office@cihe.edu.au","MRes Progress Review Form — "+(rv.name||"")+" ("+(rv.sid||"")+"), "+(sem?.label||""),
-    "Dear Research Office,\n\nPlease find attached the signed MRes Progress Review Form for "+(rv.name||"")+" ("+(rv.sid||"")+"), "+(sem?.label||"")+" (RES906 Research Thesis).\n\n"+
+  openEmail(researchOfficeEmail(sem)||"research.office@cihe.edu.au","MRes Thesis Progress Report — "+(rv.name||"")+" ("+(rv.sid||"")+"), "+(sem?.label||""),
+    "Dear Research Office,\n\nPlease find attached the signed MRes Thesis Progress Report for "+(rv.name||"")+" ("+(rv.sid||"")+"), "+(sem?.label||"")+" (RES906 Research Thesis). It has also been submitted in the MRes Supervision Hub (reference "+prRef(rv)+").\n\n"+
+    "Progress meeting held: "+txLong(rv.meet?.heldOn)+".\n"+
     "Signed by: "+prSigns(rv).map(([,f,l])=>l+" "+(rv[f]?.name||"")+" ("+cocDay(rv[f]?.at)+")").join("; ")+".\n"+
-    "The signed form is also preserved in the MRes Supervision Hub (reference "+prRef(rv)+").\n\nKind regards,\n"+(S.userName||""));
-  try{ await prPatch(rv.id||rv.code,{sentAt:Date.now(),history:txHist(rv,"sent to the Research Office")}); }catch(e){}
+    (PR_Q.some(q=>rv.sec3?.[q.k]?.differ)?"Differing views are noted in Section 3 ("+PR_Q.filter(q=>rv.sec3?.[q.k]?.differ).map(q=>q.n).join(", ")+").\n":"")+
+    "\nKind regards,\n"+(S.userName||""));
+  try{ await prPatch(rv.id||rv.code,{sentAt:Date.now()}); }catch(e){}
   toast("The signed form was downloaded — attach it to the email that just opened.");
-  drawMain();
 }
-function prDownload(rv){ try{ saveBlob(prDocx(rv),prFileName(rv)); toast("Word form downloaded."); }catch(e){ console.error(e); toast("Couldn't build the Word form: "+(e?.message||e),true); } }
+function prDownload(rv){ try{ saveBlob(prLegacy(rv)?prDocxV1(rv):prDocx(rv),prLegacy(rv)?pr1FileName(rv):prFileName(rv)); toast("Word form downloaded."); }catch(e){ console.error(e); toast("Couldn't build the Word form: "+(e?.message||e),true); } }
 
 /* ============================================================
-   THE STUDENT'S SIDE — Section 4 and their signature, from the link
+   THE STUDENT'S SIDE — Section 3 (jointly) and their signature, from the link
    ============================================================ */
 function renderReviewGate(code,opts={}){
   forgetAllReads();
@@ -29504,116 +29865,154 @@ function renderReviewGate(code,opts={}){
   const sidIn=el("input",{placeholder:"e.g. cihe45001",autocapitalize:"none",autocorrect:"off",spellcheck:"false",autocomplete:"off"});
   let saved=""; try{ saved=window.localStorage.getItem("sh-sid")||""; }catch(e){}
   sidIn.value=opts.sid||saved||"";
-  const btn=el("button",{class:"btn",style:"width:100%;justify-content:center;margin-top:8px"},"Open my progress review");
+  const btn=el("button",{class:"btn",style:"width:100%;justify-content:center;margin-top:8px"},"Open my progress report");
   btn.onclick=async()=>{ btn.disabled=true; await prOpenStudent(codeIn.value,sidIn.value); btn.disabled=false; };
   [codeIn,sidIn].forEach(i=>i.addEventListener("keydown",e=>{ if(e.key==="Enter") btn.click(); }));
   document.body.append(el("div",{class:"auth-wrap"},el("div",{class:"auth-card ui"},
     el("div",{class:"row",style:"justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"},
-      el("div",{},el("div",{class:"eyebrow ui",style:"margin:0 0 4px"},"RES906 Research Thesis"),el("h1",{class:"auth-title"},"MRes Progress Review")),themeButton()),
-    el("p",{class:"muted",style:"margin:6px 0 14px"},"Open the progress review your supervisors shared with you. You need the code from their email and your student ID."),
-    el("div",{style:"margin-bottom:11px"},el("label",{},"Review code"),codeIn,
+      el("div",{},el("div",{class:"eyebrow ui",style:"margin:0 0 4px"},"RES906 Research Thesis"),el("h1",{class:"auth-title"},"MRes Thesis Progress Report")),themeButton()),
+    el("p",{class:"muted",style:"margin:6px 0 14px"},"Open the progress report your supervisors shared with you. You need the code from their email and your student ID."),
+    el("div",{style:"margin-bottom:11px"},el("label",{},"Report code"),codeIn,
       el("p",{class:"muted",style:"margin:5px 0 0;font-size:12.5px"},"Twelve letters and numbers. Spaces, dashes and capitals don't matter.")),
     el("div",{style:"margin-bottom:6px"},el("label",{},"Student ID"),sidIn),btn,
-    el("p",{class:"muted",style:"margin-top:14px;font-size:12.5px"},"Your code is personal: anyone holding it with your ID can see your review and complete Section 4."),
+    el("p",{class:"muted",style:"margin-top:14px;font-size:12.5px"},"Your code is personal: anyone holding it with your ID can see your report and edit Section 3 while it is open."),
     el("p",{style:"margin-top:10px"},el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderLogin({mode:"student"}); }},"← Back to sign in")))),toastNode());
   setTimeout(()=>{ try{ (codeIn.value?sidIn:codeIn).focus(); }catch(e){} },60);
 }
 async function prOpenStudent(code,sid){
   const c=apNorm(code), s=txT(sid);
-  if(c.length<8){ toast("Type the review code from your email.",true); return; }
+  if(c.length<8){ toast("Type the report code from your email.",true); return; }
   if(!s){ toast("Type your student ID.",true); return; }
   const g=txGate(); if(g.until&&g.until>Date.now()){ toast("Too many attempts. Try again in "+Math.max(1,Math.ceil((g.until-Date.now())/60000))+" minutes.",true); return; }
   if(DEMO) seedDemo();
   let rv=null;
   const semsP=DB.list("semesters").catch(()=>null);
-  try{ rv=await DB.get("progressReviews",c); }catch(e){ console.warn(e); toast("Progress reviews aren't switched on for this site yet — please tell your supervisor.",true); return; }
+  try{ rv=await DB.get("progressReviews",c); }catch(e){ console.warn(e); toast("Progress reports aren't switched on for this site yet — please tell your supervisor.",true); return; }
   if(!rv||rv.kind!=="progress"||normSid(rv.sid)!==normSid(s)){
-    const st=txGateFail(); toast(st.until&&st.until>Date.now()?"Too many attempts — try again in 10 minutes.":"That code and student ID don't match a progress review. Check both and try again.",true); return; }
+    const st=txGateFail(); toast(st.until&&st.until>Date.now()?"Too many attempts — try again in 10 minutes.":"That code and student ID don't match a progress report. Check both and try again.",true); return; }
   txGateSave({});
-  if(rv.status==="draft"){ toast("Your supervisors haven't shared this review with you yet.",true); return; }
+  if(prLegacy(rv)){ toast("This report is on the earlier form and is being moved to the new one — please check with your principal supervisor.",true); return; }
+  if(rv.status==="draft"){ toast(rv.openedAt?"Your supervisors have taken this report back to update Sections 1–2. They will send the link again.":"Your supervisors haven't opened Section 3 to you yet.",true); return; }
   S.studentSid=rv.sid; S.studentName=rv.name||"";
   { const sems=await semsP; if(sems) S.semesters=sems; }
   renderReviewStudent(rv);
 }
 function renderReviewStudent(rv0){
   let rv=JSON.parse(JSON.stringify(rv0)); const code=rv.code||rv.id;
-  rv.sec4=rv.sec4||{};
+  rv.sec3=rv.sec3||{}; rv.studentMeet=rv.studentMeet||{}; rv.meet=rv.meet||{};
   document.body.innerHTML="";
   const saveLine=el("span",{class:"ap-save muted ui"},"");
   const top=el("header",{class:"sp-top"},brandMark("mark"),
-    el("div",{style:"min-width:0"},el("div",{class:"ttl"},"MRes Progress Review"),el("div",{class:"sub"},"MRes Supervision Hub")),
+    el("div",{style:"min-width:0"},el("div",{class:"ttl"},"MRes Thesis Progress Report"),el("div",{class:"sub"},"MRes Supervision Hub")),
     el("div",{class:"acts"},saveLine,themeButton("btn ghost sm"),
       el("button",{class:"btn ghost sm",onclick:async()=>{ await saveNow(); S.studentSid=null; renderLogin({mode:"student"}); }},"Leave")));
   const main=el("main",{class:"sp-main ap-main"});
   document.body.append(el("div",{class:"sp"},top,main),toastNode());
-  let timer=0, dirty=false;
-  const winOpen=()=>txOpen(rv.semesterId,"progress");
-  const editable=()=>rv.status==="withstudent"&&winOpen();
+  let timer=0, follow=0;
+  const dirtyQ=new Set(); let dirtyMeet=false;
+  const winOpen=()=>prWinOK(rv);
+  const editable=()=>rv.status==="joint"&&winOpen();
   async function saveNow(){
-    if(!dirty||!editable()) return true; clearTimeout(timer); saveLine.textContent="Saving…";
-    try{ await DB.set("progressReviews",code,{sec4:rv.sec4,updatedAt:Date.now()}); dirty=false; saveLine.textContent="Saved "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); return true; }
+    if((!dirtyQ.size&&!dirtyMeet)||!editable()) return true; clearTimeout(timer); saveLine.textContent="Saving…";
+    try{
+      const data={};
+      if(dirtyQ.size){ data.sec3={}; dirtyQ.forEach(k=>data.sec3[k]=rv.sec3[k]); }
+      if(dirtyMeet) data.studentMeet=rv.studentMeet;
+      await prMerge(code,data); dirtyQ.clear(); dirtyMeet=false;
+      saveLine.textContent="Saved "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); return true; }
     catch(e){ saveLine.textContent="Not saved"; toast("Couldn't save: "+(e?.message||e),true); return false; }
   }
-  const touch=()=>{ dirty=true; saveLine.textContent="Unsaved changes"; clearTimeout(timer); timer=setTimeout(saveNow,1200); };
-  window.addEventListener("beforeunload",e=>{ if(dirty&&editable()){ e.preventDefault(); e.returnValue=""; } });
+  const later=()=>{ saveLine.textContent="Unsaved changes"; clearTimeout(timer); timer=setTimeout(saveNow,1200); };
+  const touchQ=k=>{ dirtyQ.add(k); later(); };
+  window.addEventListener("beforeunload",e=>{ if((dirtyQ.size||dirtyMeet)&&editable()){ e.preventDefault(); e.returnValue=""; } });
 
+  let meetNode=null;
+  function stuMeetCard(){
+    const mt=rv.meet||{}, sm=rv.studentMeet;
+    return el("div",{class:"sp-card tx-card pr-meet"},el("div",{class:"tx-cardh"},el("h3",{},"Your progress meeting")),
+      cocKV(["When",mt.plannedAt?prWhen(mt.plannedAt):"Your supervisors will confirm the time"],
+        ["Mode",(PR_MODE.find(x=>x[0]===mt.mode)||[])[1]||"—"],
+        ...(mt.link?[["Link",el("a",{href:mt.link,target:"_blank",rel:"noopener"},"Join the meeting")]]:[]),
+        ["Section 3",(PR_APPROACH.find(x=>x[0]===mt.approach)||[])[1]||"—"],
+        ...(mt.heldOn?[["Held on",txLong(mt.heldOn)+" (confirmed by your supervisor)"]]:[])),
+      el("div",{class:"tx-q",style:"margin-top:8px"},el("div",{class:"tx-qh"},"Have you had your Term 1 progress meeting with your supervisory team?"),
+        txChoice(sm.held,[["y","Yes, we have met"],["n","Not yet"]],x=>{ sm.held=x; if(x==="y"&&!sm.on) sm.on=prToday(); sm.at=Date.now(); dirtyMeet=true; later(); const n=stuMeetCard(); meetNode.replaceWith(n); meetNode=n; },{ro:!editable()}),
+        sm.held==="y"?el("div",{class:"field",style:"max-width:220px;margin-top:6px"},el("label",{},"Date we met"),
+          cocInput(sm.on,x=>{ sm.on=x; dirtyMeet=true; later(); },{ro:!editable(),type:"date",onChange:true,attrs:{max:prToday()}})):""));
+  }
   function draw(){
+    clearInterval(follow);
     main.innerHTML="";
-    const sem=semOf(rv.semesterId), s1=rv.sec1||{}, t=s1.team||{};
+    const sem=semOf(rv.semesterId), s1=rv.sec1||{}, s2=rv.sec2||{}, t=s1.team||{}, mt=rv.meet||{};
     main.append(el("div",{class:"coc-band ui"},el("img",{src:COC_LOGO_SRC,alt:"CIHE"}),
-      el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Progress Review Form"),el("div",{class:"n"},rv.name||""),el("div",{class:"s"},(sem?.label||"")+" · RES906 Research Thesis")),prPill(rv)));
-    const tips={withstudent:"Read what your supervisors wrote in Sections 1–3, then complete Section 4 and submit it. Your answers are saved as you go.",
-      studentdone:rv.signS?.img?"You have signed. Your supervisors sign next; you can download a copy once everyone has signed.":"Thank you — Section 4 is submitted. Meet with your supervisors to discuss the review, then sign Section 5 below.",
-      complete:"Everyone has signed. Your supervisors send the form to the Research Office. You can download a copy below."};
-    main.append(txWinNotice(rv.semesterId,"progress","You can read your review, but Section 4 and your signature can only be completed while it is open. Contact your supervisor or the Research Office."));
-    if(tips[rv.status]) main.append(noticeBar(rv.status==="withstudent"?"blue":rv.status==="complete"?"green":"amber",tips[rv.status]));
-    main.append(el("details",{class:"sp-card tx-card"},el("summary",{},"About this form"),...PR_PURPOSE.map(x=>el("p",{style:"font-size:13.5px"},x))));
-    /* 1–3, read only */
+      el("div",{style:"min-width:0;flex:1"},el("div",{class:"t"},"MRes Thesis Progress Report"),el("div",{class:"n"},rv.name||""),el("div",{class:"s"},(sem?.label||"")+" · RES906 Research Thesis")),prPill(rv)));
+    const tips={
+      joint:mt.approach==="during"?"Section 3 is completed together during your progress meeting. Keep this page open in the meeting — you and your supervisors can all type into the answers, and changes appear for everyone within a few seconds.":
+        "Please draft your answers to Section 3 before the meeting. Your supervisors can read and edit them, and you agree the final wording together at the meeting. Where your views differ, tick “Our views differ” and give your own view.",
+      signing:rv.signS?.img?"You have signed. Your supervisors sign next.":"Section 3 is now final. Read it through, then sign Section 4 below. If something doesn't reflect your meeting, don't sign — contact your principal supervisor and they can reopen it.",
+      signed:"Everyone has signed. Your principal supervisor submits the report to the Research Office. You can download a copy below.",
+      submitted:"Your report has been submitted to the Research Office. You can download a copy below.",
+      closed:"The Research Office has finalised your report. You can download a copy below."};
+    main.append(prWinNotice(rv,"You can read your report, but Section 3 and your signature can only be completed while it is open. Contact your supervisor or the Research Office."));
+    if(rv.returnNote&&rv.status==="joint") main.append(noticeBar("clay","The Research Office returned this report to your supervisors: "+rv.returnNote));
+    if(tips[rv.status]) main.append(noticeBar(rv.status==="joint"?"blue":["signed","submitted","closed"].includes(rv.status)?"green":"amber",tips[rv.status]));
+    main.append(el("details",{class:"sp-card tx-card"},el("summary",{},"About this form"),
+      el("p",{style:"font-size:13.5px"},PR_PURPOSE),el("p",{style:"font-size:13.5px;text-decoration:underline"},PR_FAIR),el("p",{style:"font-size:13.5px"},prProcess(sem))));
+
+    /* the meeting */
+    meetNode=stuMeetCard(); main.append(meetNode);
+
+    /* Sections 1–2, read only */
     main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 1 — Student and Supervisory Team"),
       cocKV(["Student",rv.name+" ("+rv.sid+")"],["Research discipline",s1.discipline||"—"],["Commencement date",txLong(s1.commence)||"—"],
         ["Expected completion",txLong(s1.expected)||"—"],["Mode of study",s1.mode==="ft"?"Full-time":s1.mode==="pt"?"Part-time":"—"],["Campus / location",s1.campus||"—"],
         ["Research project title",s1.title||"—"],["Principal supervisor",t.principal?.name||"—"],...(t.co?.name?[["Associate supervisor",t.co.name]]:[]))));
+    const msLab=c=>c?.s==="na"?"Not required":(PR_MSV.find(x=>x[0]===c?.s)||[])[1]||"—";
     main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 2 — Research Project Status"),
-      el("div",{style:"overflow:auto"},el("table",{class:"tx-tbl"},el("tbody",{},...PR_STAGES.map(x=>{ const c=rv.sec2?.st?.[x.k]||{};
-        return el("tr",{},el("td",{class:"mono"},x.n),el("td",{},x.t),el("td",{},c.s==="done"?"Done"+(c.d?" · "+txLong(c.d):""):c.s==="na"?"Not required":c.s==="pending"?"Pending":"—")); })))),
-      el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"2.10 How often have you and your supervisory team met this semester?"),
-        el("b",{},(PR_FREQ.find(x=>x[0]===rv.sec2?.freq)||[])[1]||"—"),txRO(rv.sec2?.freqNote,""))));
-    main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 3 — Your supervisory team's view"),
-      ...PR_Q.map((q,i)=>el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"3."+(i+1)+" "+q.t),el("b",{},prOptLabel(q,rv.sec3?.[q.k]?.v)||"—"),
-        txRO(rv.sec3?.[q.k]?.c,""),txT(rv.coSec3?.[q.k])?el("div",{},el("span",{class:"tx-lab"},"Associate supervisor"),txRO(rv.coSec3[q.k])):""))));
-    /* 4 */
-    const ro=!editable();
-    main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 4 — Student to Complete"),
-      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},"The same questions are used in Section 3 and Section 4, aiming to compare the perspectives of students and the supervisory team. Comments should be made from a position of fairness and respect."),
-      ...PR_Q.map((q,i)=>{ rv.sec4[q.k]=rv.sec4[q.k]||{};
-        return el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"4."+(i+1)+" "+q.t),
-          txChoice(rv.sec4[q.k].v,q.opts,x=>{ rv.sec4[q.k].v=x; touch(); },{ro,stack:q.opts.length===2}),
-          ro?txRO(rv.sec4[q.k].c,"No comment."):cocArea(rv.sec4[q.k].c,x=>{ rv.sec4[q.k].c=x; touch(); },{rows:3,ph:"Add comment here"})); }),
-      editable()?el("div",{class:"row",style:"margin-top:12px"},el("button",{class:"btn",onclick:async()=>{
-        const m=prMissingStudent(rv); if(m.length){ toast(m[0]+".",true); return; }
-        if(!(await saveNow())) return;
-        modal("Submit Section 4?",el("p",{class:"muted",style:"margin:0"},"Your supervisors will see your answers and you can't change them afterwards. You then meet to discuss the review and sign Section 5."),async()=>{
-          const now=Date.now(); await DB.set("progressReviews",code,{sec4:rv.sec4,status:"studentdone",studentDoneAt:now,updatedAt:now});
-          rv.status="studentdone"; rv.studentDoneAt=now; toast("Submitted. Thank you."); draw(); return true; },"Submit");
-      }},"Submit Section 4")):""));
-    /* 5 */
-    if(rv.status!=="withstudent"){
-      main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 5 — Declarations & Signatures"),
-        el("p",{style:"font-size:13.5px;margin:0 0 12px"},PR_DECL),
-        el("div",{class:"tx-signs"},...prSigns(rv).map(([slot,f,label])=>el("div",{class:"tx-sign"},el("div",{class:"k"},label),
-          rv[f]?.img?cocSigView(rv[f]):slot==="S"&&rv.status==="studentdone"&&winOpen()?el("button",{class:"btn sm",onclick:signMe},"✎ Sign"):el("span",{class:"muted",style:"font-size:12.5px"},"Not signed yet"))))));
-    }
-    if(rv.status==="complete") main.append(el("div",{class:"row",style:"margin-top:12px"},el("button",{class:"btn",onclick:()=>prDownload(rv)},"⤓ Download a copy (Word)")));
+      el("div",{style:"overflow:auto"},el("table",{class:"tx-tbl"},el("tbody",{},...PR_MS.map(x=>el("tr",{},el("td",{class:"mono"},x.n),
+        el("td",{},x.t+(x.chapters&&(s2.chDone||s2.chTotal)?" (chapters drafted: "+(s2.chDone||"__")+" of "+(s2.chTotal||"__")+")":"")),el("td",{},msLab(s2.ms?.[x.k]))))))),
+      txT(s2.writingNote)?el("div",{},el("span",{class:"tx-lab"},"Comment on thesis writing"),txRO(s2.writingNote)):"",
+      el("div",{class:"tx-q"},el("div",{class:"tx-qh"},"2.7 How often have you and your supervisory team met in Term 1?"),
+        el("b",{},(PR_FREQ.find(x=>x[0]===s2.freq)||[])[1]||"—"),txRO(s2.freqNote,""))));
+
+    /* Section 3, jointly */
+    const qctx={ro:!editable(),role:"student",name:rv.name||"",onChange:touchQ};
+    main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 3 — Progress Review (completed jointly)"),
+      el("p",{class:"muted",style:"margin:0 0 10px;font-size:13px;font-style:italic"},PR_S3_INTRO+" "+PR_FAIR),
+      ...PR_Q.map(q=>prQNode(rv,q,qctx)),
+      editable()&&mt.approach!=="during"?el("div",{class:"row",style:"margin-top:12px;gap:10px;align-items:center"},
+        el("button",{class:rv.studentReadyAt?"btn ghost":"btn",onclick:async()=>{
+          if(!(await saveNow())) return;
+          const now=Date.now(); await prMerge(code,{studentReadyAt:now}); rv.studentReadyAt=now; toast("Thank you — your supervisors can see your input is ready."); draw(); }},rv.studentReadyAt?"✓ Input ready — tell them again":"My input is ready"),
+        rv.studentReadyAt?el("span",{class:"muted",style:"font-size:12.5px"},"Marked ready "+cocDT(rv.studentReadyAt)+". You can keep editing until your supervisors lock Section 3."):""):""));
+
+    /* Section 4 */
+    main.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"Section 4 — Declarations & Signatures"),
+      el("p",{style:"font-size:13.5px;margin:0 0 12px"},PR_DECL),
+      el("div",{class:"tx-signs"},...prSigns(rv).map(([slot,f,label])=>el("div",{class:"tx-sign"},el("div",{class:"k"},label),
+        rv[f]?.img?cocSigView(rv[f]):slot==="S"&&rv.status==="signing"&&winOpen()?el("button",{class:"btn sm",onclick:signMe},"✎ Sign"):
+          el("span",{class:"muted",style:"font-size:12.5px"},rv.status==="joint"?"Signing opens once Section 3 is locked":"Not signed yet"))))));
+    if(["signed","submitted","closed"].includes(rv.status)) main.append(el("div",{class:"row",style:"margin-top:12px"},el("button",{class:"btn",onclick:()=>prDownload(rv)},"⤓ Download a copy (Word)")));
+
+    if(["joint","signing"].includes(rv.status)) follow=prFollow(main,code,()=>rv,dirtyQ,{
+      onQ:(q,node)=>{ const n=prQNode(rv,q,{...qctx,ro:!editable()}); if(node){ node.replaceWith(n); n.classList.add("pr-flash"); } },
+      onStatus:fresh=>{ const was=rv.status; rv={...rv,...fresh}; rv.sec3=rv.sec3||{}; rv.studentMeet=rv.studentMeet||{}; rv.meet=rv.meet||{};
+        if(rv.status==="draft") toast("Your supervisors have taken the report back to update Sections 1–2.",true);
+        else toast(was!==rv.status?(rv.status==="signing"?"Section 3 is now locked — please read it and sign Section 4.":"Your report has been updated."):"A signature was added.");
+        draw(); },
+      onOther:()=>{ if(meetNode&&!meetNode.contains(document.activeElement)){ const n=stuMeetCard(); meetNode.replaceWith(n); meetNode=n; } },
+      hold:f=>f==="studentMeet"&&dirtyMeet});
   }
   async function signMe(){
-    const sig=await cocSignDialog({title:"Sign Section 5 — MRes Candidate",name:rv.name||"",declaration:PR_DECL,
-      intro:"Sign after you have met your supervisors and discussed this review."});
+    const sig=await cocSignDialog({title:"Sign Section 4 — MRes Candidate",name:rv.name||"",declaration:PR_DECL,
+      intro:"Sign after you have met your supervisors and agreed Section 3."});
     if(!sig) return;
     try{
       const fresh=await DB.get("progressReviews",code)||rv;
+      if(fresh.status!=="signing"){ rv={...rv,...fresh}; toast("Your report has changed — please read it again.",true); draw(); return; }
       const next={...fresh,signS:sig}, done=prAllSigned(next), now=Date.now();
-      const p={signS:sig,updatedAt:now,...(done?{status:"complete",completedAt:now}:{})};
-      await DB.set("progressReviews",code,p); rv={...fresh,...p};
+      const p={signS:sig,updatedAt:now,...(done?{status:"signed",signedAt:now}:{})};
+      await DB.set("progressReviews",code,p); rv={...rv,...fresh,...p};
       toast(done?"Signed — everyone has now signed.":"Signed. Your supervisors sign next."); draw();
     }catch(e){ toast(e?.message||"Couldn't save your signature.",true); }
   }
@@ -29621,15 +30020,138 @@ function renderReviewStudent(rv0){
 }
 
 /* ============================================================
-   THE WORD FORM — laid out as the CIHE "MRes Progress Review Form"
+   THE WORD FORM — laid out as the approved CIHE "MRes Thesis Progress Report"
    ============================================================ */
 function prDocx(rv){
+  const k=docxKit(), {r,p,box,tbl,gap,band,L,V,hd,note,W}=k;
+  const sem=semOf(rv.semesterId), s1=rv.sec1||{}, s2=rv.sec2||{}, t=s1.team||{}, mt=rv.meet||{}, o=rv.office||{};
+  const grey={i:true,sz:17,color:"595959"};
+  let b="";
+  b+=tbl([W],[{cells:[{c:[p(r("Purpose: ",{b:true,sz:18})+r(PR_PURPOSE,{sz:17}),{after:80}),p(r(PR_FAIR,{sz:17,u:true}),{after:80}),
+    p(r("Process",{b:true,sz:17})+r(prProcess(sem).replace(/^Process/,""),{sz:17})),
+    p(r("Completed online in the MRes Supervision Hub for "+(sem?.label||"")+" (RES906 Research Thesis) · reference "+prRef(rv)+" · produced "+cocDT(Date.now())+".",{i:true,sz:15,color:"595959"}),{before:60})],fill:"EDF1F7"}]}]);
+  b+=gap(160);
+  b+=band("SECTION 1 — Student and Supervisory Team Information"); b+=gap(80);
+  const cw=[2800,W-2800];
+  const mode=box(s1.mode==="ft","Full-time",{sz:18})+r("     ")+box(s1.mode==="pt","Part-time",{sz:18});
+  b+=tbl(cw,[["Student Name *",rv.name],["Student ID *",rv.sid],["Degree *","Master of Research (MRes)"],["Research Discipline *",s1.discipline||""],
+    ["Commencement Date *",txLong(s1.commence)],["Expected Completion Date",txLong(s1.expected)],["Mode of Study *",p(mode)],["Campus / Location *",s1.campus||""],["Research Project Title",s1.title||""]]
+    .map(([a,v])=>({cells:[L(a),V(v)]})));
+  b+=gap(120);
+  const tw=[2400,2300,2700,W-7400];
+  b+=tbl(tw,[{header:true,cells:[hd("Supervisory Team"),hd("Name"),hd("Email"),hd("Affiliation")]},
+    ...[["principal","Principal Supervisor"],["co","Associate Supervisor"],["other","Additional member / Other (if required)"]].map(([w,l])=>
+      ({cells:[L(l),V(t[w]?.name||""),V(t[w]?.email||""),V(t[w]?.aff||"")]}))]);
+  b+=gap(160);
+  b+=band("SECTION 2 — Research Project Status","For each milestone, mark its current status."); b+=gap(80);
+  const sw=[700,W-700-4300,4300];
+  b+=tbl(sw,[{header:true,cells:[hd("#"),hd("Requirement"),hd("Status")]},
+    ...PR_MS.map(x=>{ const c=s2.ms?.[x.k]||{};
+      const st=[...PR_MSV,...(x.na?[["na","Not required"]]:[])].map(([v,l])=>box(c.s===v,l)).join(r("  "));
+      const req=x.chapters?x.t+" (chapters drafted: "+(txT(s2.chDone)||"___")+" of "+(txT(s2.chTotal)||"___")+")":x.t;
+      const rowsOut=[{cells:[L(x.n),V(req),V(p(st))]}];
+      if(x.chapters) rowsOut.push({cells:[V(""),{c:p(r("Comment on thesis writing (e.g. chapters completed, chapter in progress, feedback on drafts): ",{...grey,u:true})+r(s2.writingNote||"",{sz:18})),span:2}]});
+      return rowsOut; }).flat(),
+    {cells:[{c:[p(r("2.7 How often have the student and supervisory team met in Term 1?",{b:true,sz:18})),
+      p(PR_FREQ.map(([v,l])=>box(s2.freq===v,l)).join(r("    ")),{before:60}),
+      p(r("Comments: ",grey)+r(s2.freqNote||"",{sz:18}),{before:60})],span:3}]}]);
+  b+=gap(160);
+  b+=band("SECTION 3 — Progress Review (completed jointly)",PR_S3_INTRO); b+=gap(80);
+  const att=mt.att||{}, present=[att.S&&("Student ("+(rv.name||"")+")"),att.P&&("Principal supervisor ("+(t.principal?.name||"")+")"),att.C&&("Associate supervisor ("+(t.co?.name||"")+")")].filter(Boolean).join("; ");
+  b+=tbl([W],[{cells:[{c:[p(r("Progress meeting: ",{b:true,sz:17})+r((mt.heldOn?"held on "+txLong(mt.heldOn):mt.plannedAt?"booked for "+prWhen(mt.plannedAt):"not recorded")+
+      ((PR_MODE.find(x=>x[0]===mt.mode)||[])[1]?" · "+PR_MODE.find(x=>x[0]===mt.mode)[1]:"")+(present?" · present: "+present:""),{sz:17})),
+    p(r("Section 3 completed: ",{b:true,sz:17})+r(mt.approach==="during"?"together during the meeting":mt.approach==="before"?"drafted by the student before the meeting and agreed at the meeting":"—",{sz:17}),{before:40})],fill:"F5F8FC"}]}]);
+  b+=gap(80);
+  PR_Q.forEach(q=>{
+    const a=rv.sec3?.[q.k]||{};
+    const body=[];
+    if(q.opts) body.push(p(q.opts.map(([v,l])=>box(a.v===v,l)).join(r("    ")),{after:60}));
+    if(q.plan){
+      const rows=(a.rows||[]).filter(x=>txT(x.t)||x.d);
+      body.push(rows.length?tbl([W-200-2400,2400],[{header:true,cells:[hd("Key task"),hd("Target date")]},...rows.map(x=>({cells:[V(x.t||""),V(txLong(x.d))]}))]):p(r("No tasks listed.",grey)));
+    }
+    body.push(p(r(q.cl+": ",{...grey,u:q.k==="q1"})+r(a.c||"",{sz:18}),{before:q.plan?80:0}));
+    if(a.differ){
+      body.push(p(r("Views differ — ",{b:true,sz:17,color:"8A4B00"})+r("Student’s view: ",grey)+r(a.sv||"",{sz:18}),{before:60}));
+      body.push(p(r("Supervisory team’s view: ",grey)+r(a.tv||"",{sz:18}),{before:40}));
+    }
+    b+=tbl([W],[{cells:[{c:p(r(q.n+" "+q.t,{b:true,sz:18}),{keep:true}),fill:"EDF1F7"}]},{cells:[{c:body}]}]);
+    b+=gap(60);
+  });
+  b+=gap(100);
+  b+=band("SECTION 4 — Declarations & Signatures"); b+=gap(80);
+  b+=tbl([W],[{cells:[{c:p(r("MRes candidate and supervisory team ",{b:true,sz:17})+r(PR_DECL.replace(/^MRes candidate and supervisory team: /,""),{i:true,sz:17})),fill:"F5F8FC"}]}]);
+  b+=gap(100);
+  const sg=[3600,3600,W-7200];
+  const names={S:rv.name,P:t.principal?.name,C:t.co?.name};
+  b+=tbl(sg,[{header:true,cells:[hd("Party"),hd("Signature"),hd("Date")]},
+    ...prSigns(rv).map(([slot,f,label])=>{ const s=rv[f];
+      return {cells:[{c:[p(r(label.replace("MRes Candidate","MRes Candidate Name").replace("Supervisor","Supervisor’s Name")+":",{b:true,sz:18})),
+        p(r(s?.name||names[slot]||"",{sz:18}),{before:60})],fill:COC_LABEL},
+        {c:p(s?.img?k.sigImg(s):r("",{sz:18}))},V(s?.at?txLong(ymdOf(new Date(s.at))):"__ / __ / ______")]}; })]);
+  b+=note("Signatures were captured electronically in the MRes Supervision Hub; each signer drew or typed their signature and ticked the declaration above. "+
+    (rv.signedAt?"All parties had signed by "+cocDT(rv.signedAt)+".":""));
+  b+=gap(120);
+  b+=band("SECTION 5 — Office Use Only","To be completed by the Research Office. Not to be completed by the student or supervisory team."); b+=gap(80);
+  const d=ymd=>ymd?txLong(ymd):"__ / __ / ______";
+  const ow=[3400,W-3400];
+  b+=tbl(ow,[
+    {cells:[L("Date received"),V(o.receivedOn?txLong(o.receivedOn):"__ / __ / ______")]},
+    {cells:[L("Report complete (Sections 1–4 filled and signed)"),V(p(box(o.complete==="y","Yes")+r("    ")+box(o.complete==="n"||!!o.returnedOn,"No – returned to supervisor on "+d(o.returnedOn))))]},
+    {cells:[L("Differing views noted in Section 3"),V(p(box(o.differ==="y","Yes")+r("    ")+box(o.differ==="n","No")))]},
+    {cells:[L("Outcome"),{c:PR_OUTCOME.map(([v,l])=>p(box(o.outcome===v,l),{after:40}))}]},
+    {cells:[L("Actions and follow-up date"),V((o.actions||"")+(o.followUp?(o.actions?"\n":"")+"Follow-up: "+txLong(o.followUp):""))]},
+    {cells:[L("Reviewed by (name and role)"),V(o.reviewedBy||"")]},
+    {cells:[L("Signature and date"),{c:[p(r("Signature: ",{sz:18})+(o.sign?.img?k.sigImg(o.sign,1.4,0.36):r("______________________",{sz:18}))),p(r("Date: "+(o.sign?.at?txLong(ymdOf(new Date(o.sign.at))):"__ / __ / ______"),{sz:18}),{before:40})]}]},
+    {cells:[L("Recorded in student record"),V(p(box(o.recorded==="y","Yes")+r("    Date: "+d(o.recordedOn),{sz:18})))]}]);
+  return k.build(b,{title:"MRes Thesis Progress Report — "+(rv.name||""),headerTitle:"MRes Thesis Progress Report",footer:"CIHE Australia | MRes Thesis Progress Report | Confidential"});
+}
+
+/* ---- the earlier MRes Progress Review Form: kept to read and print reports
+   started before the approved form replaced it ------------------------- */
+const PR1_STAGES=[
+  {k:"induct",n:"2.1",t:"MRes Student Induction"},
+  {k:"proposal",n:"2.2",t:"Research Proposal"},
+  {k:"coc",n:"2.3",t:"Confirmation of Candidature (CoC)"},
+  {k:"ethics",n:"2.4",t:"Ethics Application or Request for Exemption (if required)",na:true},
+  {k:"lit",n:"2.5",t:"Literature Review"},
+  {k:"collect",n:"2.6",t:"Data Collection"},
+  {k:"analysis",n:"2.7",t:"Data Analysis"},
+  {k:"writing",n:"2.8",t:"Thesis Writing"},
+  {k:"submit",n:"2.9",t:"Thesis Submission"}];
+const PR1_FREQ=[["weekly","Weekly"],["fortnightly","Fortnightly"],["other","Other (explain in the comments)"]];
+const PR1_RATE=[["vg","Very good"],["g","Good"],["s","Satisfactory"],["u","Unsatisfactory"]];
+const PR1_Q=[
+  {k:"q1",t:"Click the box that best indicates your level of satisfaction with progress this semester",opts:PR1_RATE},
+  {k:"q2",t:"Click the box that best indicates the quality of the student-supervisor relationship this semester",opts:PR1_RATE},
+  {k:"q3",t:"Are there any milestones or achievements you wish to highlight for this semester?",
+   opts:[["y","Yes – I wish to highlight some milestones and achievements"],["n","No – none for this semester"]]},
+  {k:"q4",t:"Are there any difficulties or areas of improvement you wish to highlight for this semester? If Yes, comment on any support services that may help to address these concerns.",
+   opts:[["y","Yes – I wish to highlight some difficulties or areas of improvement"],["n","No – none for this semester"]]},
+  {k:"q5",t:"In your view, is the project on track to meet the expected completion date? If Not on track, comment on any actions required to bring the project back on track or adjust the completion date.",
+   opts:[["on","On track for expected completion date"],["off","Not on track for expected completion date"]]},
+  {k:"q6",t:"Are there other questions or issues that you would like to discuss?",
+   opts:[["y","Yes – I have other questions or concerns to discuss"],["n","No – none at this stage"]]}];
+const PR1_PURPOSE=["This form is designed for Master of Research (MRes) students and their supervisory teams to consult on progress, compare perspectives, and discuss achievements and areas for improvement and support. For more information on how CIHE approaches student consultation and support, please refer to the CIHE Student Consultation Policy and Support for Students Policy.",
+  "Any comments must be made from a position of fairness and respect, aiming to provide balanced and constructive feedback for both students and supervisory teams.",
+  "The primary supervisor should complete Sections 1-3 of the form and ask the associate supervisor to add their insights. The supervisory team should then share the form with the student and ask them to complete Section 4 of the form. The student and supervisory team should meet to discuss and sign Section 5 of the form. Once completed, the form should be submitted to the Research Office."];
+const PR1_DECL="Student (MRes candidate) and supervisory team: By signing below, you confirm that the information you have provided in this form is accurate and that you agree to abide by the supervisory arrangements, CIHE policies, and working arrangements recorded in this document. Supervisors also confirm that they will supervise this candidate in accordance with CIHE Australia policies, the NHMRC Australian Code for the Responsible Conduct of Research (2018), and the ACGR Good Practice Guidelines for HDR Supervision.";
+const PR1_STATUS={
+  none:       {label:"Not started",            cls:"none"},
+  draft:      {label:"Supervisors completing", cls:"pending"},
+  withstudent:{label:"With the student",       cls:"blue"},
+  studentdone:{label:"Ready to sign",          cls:"pending"},
+  complete:   {label:"Signed",                 cls:"approved"},
+  received:   {label:"Received by office",     cls:"approved"}};
+const pr1Signs=rv=>[["S","signS","MRes Candidate"],["P","signP","Principal Supervisor"],...(rv?.coUid?[["C","signC","Associate Supervisor"]]:[])];
+const pr1FileName=rv=>txSafeName("MRes Progress Review - "+(rv.name||"")+" - "+(rv.sid||"")+" - "+(semOf(rv.semesterId)?.label||""))+".docx";
+function prDocxV1(rv){
   const k=docxKit(), {r,p,box,tbl,gap,band,L,V,hd,note,W}=k;
   const sem=semOf(rv.semesterId), s1=rv.sec1||{}, s2=rv.sec2||{}, t=s1.team||{};
   let b="";
   b+=tbl([W],[{cells:[{c:[p(r("Purpose of the MRes Progress Review Form",{b:true,sz:20,color:COC_NAVY}),{after:60}),
-    p(r(PR_PURPOSE[0],{sz:17}),{after:80}),p(r(PR_PURPOSE[1],{sz:17,u:true}),{after:80}),
-    p(r(PR_PURPOSE[2].replace("Research Office.","Research Office at "+(researchOfficeEmail(sem)||"research.office@cihe.edu.au")+"."),{sz:17})),
+    p(r(PR1_PURPOSE[0],{sz:17}),{after:80}),p(r(PR1_PURPOSE[1],{sz:17,u:true}),{after:80}),
+    p(r(PR1_PURPOSE[2].replace("Research Office.","Research Office at "+(researchOfficeEmail(sem)||"research.office@cihe.edu.au")+"."),{sz:17})),
     p(r("Completed online in the MRes Supervision Hub for "+(sem?.label||"")+" (RES906 Research Thesis) · reference "+prRef(rv)+" · produced "+cocDT(Date.now())+".",{i:true,sz:15,color:"595959"}),{before:60})],fill:"F2F5FA"}]}]);
   b+=gap(160);
   b+=band("SECTION 1 — Student and Supervisory Team Information"); b+=gap(80);
@@ -29647,15 +30169,15 @@ function prDocx(rv){
   b+=band("SECTION 2 — Research Project Status","For each stage of the research project, enter its current status and (if marked Done) the completion date."); b+=gap(80);
   const sw=[600,W-600-2300-1700,2300,1700];
   b+=tbl(sw,[{header:true,cells:[hd("#"),hd("Requirement"),hd("Status"),hd("Date Completed")]},
-    ...PR_STAGES.map(x=>{ const c=s2.st?.[x.k]||{};
+    ...PR1_STAGES.map(x=>{ const c=s2.st?.[x.k]||{};
       const st=box(c.s==="done","Done")+r("  ")+box(c.s==="pending","Pending")+(x.na?r("\n")+box(c.s==="na","Not required"):"");
       return {cells:[L(x.n),V(x.t),V(p(st)),V(c.s==="done"?txLong(c.d):"")]}; }),
     {cells:[{c:[p(r("2.10 How often have the student and supervisory team met this semester?",{b:true,sz:18})),
-      p(PR_FREQ.map(([v,l])=>box(s2.freq===v,l)).join(r("    ")),{before:60}),
+      p(PR1_FREQ.map(([v,l])=>box(s2.freq===v,l)).join(r("    ")),{before:60}),
       p(r("Comment on number and frequency of meetings: ",{i:true,sz:17,color:"595959"})+r(s2.freqNote||"",{sz:18}),{before:60})],span:4}]}]);
   const qBlock=(n,ans,coAns)=>{
     let x="";
-    PR_Q.forEach((q,i)=>{
+    PR1_Q.forEach((q,i)=>{
       const a=ans?.[q.k]||{}, co=coAns?txT(coAns[q.k]):"";
       x+=tbl([W],[{cells:[{c:p(r(n+"."+(i+1)+" "+q.t,{b:true,sz:18}),{keep:true}),fill:COC_LABEL}]},
         {cells:[{c:[p(q.opts.map(([v,l])=>box(a.v===v,l)).join(r("    ")),{align:"center",after:60}),
@@ -29673,12 +30195,12 @@ function prDocx(rv){
   b+=qBlock(4,rv.sec4,null);
   b+=gap(100);
   b+=band("SECTION 5 — Declarations & Signatures"); b+=gap(80);
-  b+=tbl([W],[{cells:[{c:p(r(PR_DECL,{sz:17})),fill:"F2F5FA"}]}]);
+  b+=tbl([W],[{cells:[{c:p(r(PR1_DECL,{sz:17})),fill:"F2F5FA"}]}]);
   b+=gap(100);
   const sg=[3600,3600,W-7200];
   const names={S:rv.name,P:t.principal?.name,C:t.co?.name};
   b+=tbl(sg,[{header:true,cells:[hd("Party"),hd("Signature"),hd("Date")]},
-    ...prSigns(rv).map(([slot,f,label])=>{ const s=rv[f];
+    ...pr1Signs(rv).map(([slot,f,label])=>{ const s=rv[f];
       return {cells:[{c:[p(r(label.replace("MRes Candidate","MRes Candidate Name").replace("Supervisor","Supervisor’s Name")+":",{b:true,sz:18})),
         p(r("Print name: ",{sz:17,color:"595959"})+r(s?.name||names[slot]||"",{sz:18}),{before:60})],fill:COC_LABEL},
         {c:p(s?.img?k.sigImg(s):r("",{sz:18}))},V(s?.at?txLong(ymdOf(new Date(s.at))):"__ / __ / ______")]}; })]);
@@ -30197,7 +30719,7 @@ async function exMine(v){
   rows.sort((a,b)=>String(a.pre?.dueBy||"9").localeCompare(String(b.pre?.dueBy||"9")));
   if(!rows.length){
     v.append(el("div",{class:"card"},el("p",{class:"muted",style:"margin:0"},"You have not been nominated to examine a thesis. When the Research Office nominates you, it appears here and you also receive a private link by email."),
-      isThesisSem(sem)?el("p",{class:"muted",style:"margin:10px 0 0;font-size:13px"},"Supervisors: your students' progress reviews are under Progress reviews in the menu. Under QA72 6.6.6 supervisors must not contact examiners."):""));
+      isThesisSem(sem)?el("p",{class:"muted",style:"margin:10px 0 0;font-size:13px"},"Supervisors: your students' thesis progress reports are under Progress reports in the menu. Under QA72 6.6.6 supervisors must not contact examiners."):""));
     return;
   }
   v.append(el("div",{class:"card",style:"padding:0;overflow:auto"},el("table",{class:"tx-tbl"},
@@ -30991,7 +31513,7 @@ function txStaffLinkNotice(){
   const ec=txParam("exam"), rc=txParam("review"); if(!ec&&!rc) return;
   const main=document.querySelector("main"), view=document.getElementById("view"); if(!main||!view) return;
   const bar=noticeBar("blue",ec?"You opened an examiner's link while signed in. Your own examinations are under Theses I examine; to see the page as the examiner does, use a private window — or open it here.":
-      "You opened a student's progress review link while signed in. To see it as the student does, use a private window — or open the student's page here.",
+      "You opened a student's progress report link while signed in. To see it as the student does, use a private window — or open the student's page here.",
     el("button",{class:"btn sm",onclick:()=>ec?renderExamGate(ec):renderReviewGate(rc)},"Open that page"),
     el("button",{class:"btn ghost sm",onclick:()=>bar.remove()},"Dismiss"));
   main.insertBefore(bar,view);
