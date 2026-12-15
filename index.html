@@ -3195,6 +3195,20 @@
   /* a dialog's Save while it waits on the network */
   .btn.is-busy{opacity:.75;cursor:progress}
 </style>
+<style id="assign-link">
+  /* ---- Quick link to Assign Supervisor (a separate site) ---- */
+  nav.tabs a.navlink{display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;padding:7px 12px;border-radius:8px;
+    color:var(--side-ink);font-weight:500;font-size:13.5px;line-height:1.2;text-decoration:none;transition:background .15s,color .15s}
+  nav.tabs a.navlink:hover{background:var(--side-hover);color:#fff}
+  nav.tabs a.navlink:focus-visible{outline:2px solid var(--side-mark);outline-offset:1px}
+  nav.tabs a.navlink .ico{flex:0 0 auto;width:18px;height:18px;display:grid;place-items:center;opacity:.8}
+  nav.tabs a.navlink .ico svg{width:18px;height:18px}
+  nav.tabs a.navlink .navlabel{flex:1;min-width:0}
+  nav.tabs a.navlink .ico.ext,nav.tabs a.navlink .ico.ext svg{width:13px;height:13px}
+  a.db-q,a.btn.as-btn{text-decoration:none}
+  .as-login{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
+  .as-team{margin-top:12px;font-size:13px}
+</style>
 <style id="tx-res906">
   /* ============================================================
      RES906 — progress reviews, thesis examination, document archive.
@@ -11428,6 +11442,12 @@ function renderLogin(opts){
           el("span",{class:"muted"}," (needs the code from your supervisor's email)."))
       );
     }
+    card.append(mode==="student"
+      ? el("p",{class:"as-login"},"Not sure who your supervisors are? ",
+          el("a",{href:ASSIGN_STUDENT_URL,target:"_blank",rel:"noopener"},"Look them up in Assign Supervisor \u2197"))
+      : el("p",{class:"as-login"},"Choosing research students to supervise? ",
+          assignLink("","Open Assign Supervisor \u2197"),
+          el("span",{class:"muted"}," (separate sign-in).")));
   }
   draw();
   wrap.append(aside, el("div",{class:"auth-main"},card));
@@ -11665,6 +11685,8 @@ const NAV_ICONS={
   table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
   scale:'<path d="M12 3v18M7 21h10"/><path d="M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0z"/><path d="m19 7-3 6a3 3 0 0 0 6 0z"/>',
   menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  userplus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  external:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   home:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
 };
@@ -11673,6 +11695,16 @@ function navIcon(name){
     html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(NAV_ICONS[name]||"")+'</svg>'});
 }
 const initialsOf=n=>String(n||"?").replace(/^(dr|prof|mr|mrs|ms|a\/prof)\.?\s+/i,"").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("")||"?";
+
+/* ---- Assign Supervisor ----
+   Where supervisors choose the research students they will supervise. It is
+   a separate site with its own sign-in, so it always opens in a new tab.
+   If it ever moves, this address is the only thing to change. */
+const ASSIGN_URL="https://secureintelligencelab.github.io/assign-supervisor/";
+const ASSIGN_STUDENT_URL=ASSIGN_URL+"#students";
+const ASSIGN_TIP="Opens Assign Supervisor in a new tab. It has its own sign-in.";
+const assignLabel=()=>S.role==="admin"?"Assign supervisors":"Choose my students";
+const assignLink=(cls,...kids)=>el("a",{class:cls,href:ASSIGN_URL,target:"_blank",rel:"noopener",title:ASSIGN_TIP},...kids);
 
 /* Which tab is showing: the sidebar highlight and the top-bar title follow
    S.tab, and are re-synced every time a screen is drawn — so a button deep
@@ -11800,6 +11832,15 @@ function renderApp(){
       }
     });
   });
+
+  /* Every signed-in role: straight to the site where students are chosen. */
+  const asNav=assignLink("navlink",navIcon("userplus"),el("span",{class:"navlabel"},assignLabel()),navIcon("external"));
+  asNav.lastChild.classList.add("ext");
+  const asHead=el("div",{class:"navgroup"},"Quick links");
+  /* The office's menu is long enough to scroll, so there it sits straight
+     after Dashboard; everyone else's is short and it closes the menu. */
+  if(S.role==="admin") tabs.querySelectorAll(".navgroup")[1].before(asHead,asNav);
+  else tabs.append(asHead,asNav);
 
   const roleTxt=S.role==="panellist"?"Panel member":S.role==="admin"?"Administrator":"Supervisor";
   const signOutBtn=el("button",{class:"btn ghost sm iconbtn",title:"Sign out","aria-label":"Sign out",onclick:logout});
@@ -12269,7 +12310,8 @@ async function viewDashboard(v){
     ...(thesis?[]:[["panels","CoC panels","award"],["cocreports","CoC reports","clipboard"],["appeals","Appeals","scale"]]),
     ["report","Summary report","chart"],["contacts","Contacts","book"],["settings","Settings","gear"]];
   v.append(el("div",{class:"db-quick ui"},el("div",{class:"db-qh"},"Go to"),
-    ...Q.filter(([id])=>(S.navIndex||{})[id]).map(([id,l,ic])=>el("button",{type:"button",class:"db-q",onclick:go(id)},navIcon(ic),el("span",{},l)))));
+    ...Q.filter(([id])=>(S.navIndex||{})[id]).map(([id,l,ic])=>el("button",{type:"button",class:"db-q",onclick:go(id)},navIcon(ic),el("span",{},l))),
+    assignLink("db-q",navIcon("userplus"),el("span",{},assignLabel()+" \u2197"))));
 }
 
 /* ============================================================
@@ -13104,6 +13146,7 @@ async function viewStudents(v){
       el("span",{class:"muted ui",style:"font-size:13px"},"Need the coordinator? "),
       emailButton(adminEmail,"MRes supervision query","Dear Admin Office,\n\n","✉ Email admin","btn sm ghost"),
       el("span",{style:"flex:1"}),
+      assignLink("btn sm as-btn","Choose my students \u2197"),
       el("button",{class:"btn sm ghost",onclick:()=>bulkEmailStudents()},"📧 Email all my students")));
   }
 
@@ -18720,6 +18763,7 @@ async function renderStudentView(sid,enrolments,sems){
     team.append(person("Principal supervisor",en.principalName||"To be confirmed"));
     if(en.coName) team.append(person("Co-supervisor",en.coName,true));
     card.append(team);
+    card.append(el("div",{class:"as-team"},el("a",{href:ASSIGN_STUDENT_URL,target:"_blank",rel:"noopener"},"Check my supervisors in Assign Supervisor \u2197")));
     const ph=spSemPhase(sem);
     if(ph.kind!=="unknown"){
       const pct=ph.kind==="before"?0:ph.kind==="after"?100:Math.round(ph.w/ph.weeks*100);
@@ -19713,6 +19757,10 @@ function renderStaffPinView(who,blocks,opts={}){
       el("span",{},"Showing the timetable as the MRes office last published it, "+relTime(opts.at)+
         ". If something has changed since, ask them to refresh it.")));
     main.append(hero());
+    main.append(el("section",{class:"sp-card",style:"margin-top:16px"},
+      cardHead("users","blue","Choose the research students you will supervise",
+        "Opens Assign Supervisor in a new tab. Your PIN doesn't work there: sign in with your Assign Supervisor account."),
+      assignLink("btn as-btn","Choose my students \u2197")));
     if(agenda.length||allPanels.length) main.append(cocAgendaCard(agenda,{cls:"sp-card",style:"margin-top:16px",fname:calName,
       note:allPanels.some(p=>!p.sittings)?"Some times can't be added to a calendar yet \u2014 ask the MRes office to refresh what the PINs show.":""}));
     if(allPanels.length) main.append(assessCard());
