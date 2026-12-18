@@ -3304,7 +3304,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut, onAuthStateChanged, sendPasswordResetEmail
+  signOut, onAuthStateChanged, sendPasswordResetEmail,
+  sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
+  GoogleAuthProvider, signInWithPopup, linkWithCredential
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc,
@@ -3756,11 +3758,15 @@ const normSid = x => String(x==null?"":x).toLowerCase().replace(/[\s\-]/g,"");
    Typed by hand, so the same normalising as student IDs: spaces, hyphens
    and capitals are ignored on the way in. */
 const normPin = x => String(x==null?"":x).toLowerCase().replace(/[\s\-]/g,"");
-const PIN_LEN = 6;
+/* 12 digits (was 6). A PIN opens a published snapshot that anyone can
+   request without signing in, so it has to be too long to guess: a
+   million 6-digit PINs can be tried by a script in hours, a trillion
+   12-digit ones cannot. Reissue everyone's PIN after this change. */
+const PIN_LEN = 12;
 /* Digits only — they are read out over the phone and typed on a mobile
    keypad, where a letter that might be an l or a 1 is a support call. */
 function makePin(len){
-  const n=Math.max(4,Math.min(10,parseInt(len)||PIN_LEN));
+  const n=Math.max(10,Math.min(16,parseInt(len)||PIN_LEN));
   const a=new Uint32Array(n);
   (window.crypto||window.msCrypto).getRandomValues(a);
   return [...a].map(x=>String(x%10)).join("");
@@ -3778,6 +3784,13 @@ function uniquePin(taken,len){
    person already has to know. Anything that can't sit in a Firestore
    document ID is folded away. */
 const pinKeyOf  = p => "pin:"+normPin(p);
+/* Students sign in with an email link, and the rules match the signed-in
+   address against `emailLc` (the record's email in lower case). Every
+   write of a student's email keeps that field in step. */
+function withEmailLc(coll,data){
+  if(coll!=="students"||!data||typeof data!=="object"||!("email" in data)) return data;
+  return {...data,emailLc:String(data.email||"").trim().toLowerCase()};
+}
 const mailKeyOf = e => "mail:"+String(e||"").trim().toLowerCase().replace(/[^a-z0-9@._+-]/g,"_");
 
 const PIN_TRIES=5, PIN_LOCK_MS=10*60*1000;
@@ -4157,6 +4170,17 @@ const DB = {
   // Case-insensitive student-ID lookup, used by the student portal sign-in.
   // Firestore's "==" is case-sensitive, so this tries the cheap indexed
   // queries first and only falls back to a scan if they come up empty.
+  // Student records for a signed-in email address (the email-link portal).
+  async findStudentsByEmail(addr){
+    const want=String(addr||"").trim().toLowerCase();
+    if(!want) return [];
+    if(DEMO){
+      return Object.entries(mem.students).map(([id,v])=>({id,...v}))
+        .filter(o=>String(o.email||"").trim().toLowerCase()===want);
+    }
+    const r=await getDocs(query(collection(db,"students"),where("emailLc","==",want)));
+    return r.docs.map(d=>({id:d.id,...d.data()}));
+  },
   async findStudentsBySid(sid){
     const want=normSid(sid);
     if(!want) return [];
@@ -4189,17 +4213,17 @@ const DB = {
     return row&&!opts.raw?withLiveNames(coll,[row])[0]:row;
   },
   async add(coll,data){
-    forgetInflight(coll);
+    forgetInflight(coll); data=withEmailLc(coll,data);
     if(DEMO){ const id="x"+Math.random().toString(36).slice(2,9); mem[coll][id]={...data}; return id; }
     const r=await addDoc(collection(db,coll),data); return r.id;
   },
   async set(coll,id,data){
-    forgetInflight(coll);
+    forgetInflight(coll); data=withEmailLc(coll,data);
     if(DEMO){ mem[coll][id]={...mem[coll][id],...data}; return; }
     await setDoc(doc(db,coll,id),data,{merge:true});
   },
   async update(coll,id,data){
-    forgetInflight(coll);
+    forgetInflight(coll); data=withEmailLc(coll,data);
     if(DEMO){ mem[coll][id]={...mem[coll][id],...data}; return; }
     await updateDoc(doc(db,coll,id),data);
   },
@@ -4249,7 +4273,8 @@ const DB = {
      create; `update` on a document that has since vanished would fail the
      whole chunk, which is why the callers here prefer set. */
   async batchWrite(ops){
-    const list=(ops||[]).filter(Boolean);
+    const list=(ops||[]).filter(Boolean)
+      .map(o=>o.type==="delete"?o:{...o,data:withEmailLc(o.coll,o.data)});
     if(!list.length) return 0;
     new Set(list.map(o=>o.coll)).forEach(forgetInflight);
     if(DEMO){
@@ -11293,7 +11318,8 @@ function renderLogin(opts){
   const WAYS=[
     ["supervisor","Staff login","user","Manage students, timetables, attendance, messages and CoC panels."],
     ["pin","Staff PIN","key","A read-only view of your panels and your students' times — no password."],
-    ["student","Student lookup","cap","Your meeting times, attendance, CoC and messages, with just your ID."]];
+    ["student","Student sign-in","cap",DEMO?"Your meeting times, attendance, CoC and messages, with just your ID."
+      :"Your meeting times, attendance, CoC and messages. Signs you in with a link sent to your student email."]];
   const waysList=el("div",{class:"auth-ways"});
   const aside=el("section",{class:"auth-aside ui"},
     el("div",{class:"auth-brand"},
@@ -11327,7 +11353,7 @@ function renderLogin(opts){
     const seg=el("div",{class:"seg"},
       el("button",{class:mode==="supervisor"?"active":"",onclick:()=>{mode="supervisor";draw();}},"Staff login"),
       el("button",{class:mode==="pin"?"active":"",onclick:()=>{mode="pin";draw();}},"Staff PIN"),
-      el("button",{class:mode==="student"?"active":"",onclick:()=>{mode="student";draw();}},"Student lookup")
+      el("button",{class:mode==="student"?"active":"",onclick:()=>{mode="student";draw();}},"Student sign-in")
     );
     card.append(seg);
 
@@ -11384,6 +11410,27 @@ function renderLogin(opts){
             btn,line);
         })()
       );
+      if(!DEMO){
+        /* Two password-free ways in. The link goes to the main address on
+           the staff record (a second address is resolved first, as for the
+           password), and the page never says whether an address has an
+           account. Google is for the coordinator's own Google account. */
+        const linkLine=el("p",{class:"muted",style:"margin:8px 0 0;font-size:12.5px"});
+        const linkBtn=el("button",{class:"btn ghost",type:"button",style:"width:100%;justify-content:center;margin-top:10px"},"Email me a sign-in link");
+        linkBtn.onclick=async()=>{
+          linkBtn.disabled=true; linkBtn.textContent="Sending…";
+          const r=await sendEmailLink(email.value,"staff");
+          linkBtn.disabled=false; linkBtn.textContent="Email me a sign-in link";
+          if(r.ok){ linkLine.textContent="If that address belongs to a staff record, a sign-in link is on its way to the main address on the record. Open it on this device; check junk mail too."; toast("Sign-in link requested."); }
+          else { linkLine.textContent=r.msg; toast(r.msg,true); }
+        };
+        const gBtn=el("button",{class:"btn ghost",type:"button",style:"width:100%;justify-content:center;margin-top:8px"},"Sign in with Google");
+        gBtn.onclick=()=>googleSignIn();
+        card.append(el("div",{class:"muted",style:"text-align:center;margin:14px 0 0;font-size:12.5px"},"or, without a password"),
+          linkBtn,linkLine,gBtn,
+          el("p",{class:"muted",style:"margin:6px 0 0;font-size:12px"},
+            "Google works when your Google account uses the same address as your hub login."));
+      }
       card.append(el("p",{class:"muted",style:"margin-top:12px;font-size:12.5px"},"Examining an MRes thesis? ",
         el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderExamGate(""); }},"Open the examiner's page"),
         " with the code from your invitation — no login needed."));
@@ -11392,7 +11439,7 @@ function renderLogin(opts){
         " or ",el("code",{},"a.smith@uni.edu"),
         " with any password."));
     } else if(mode==="pin"){
-      const pin=el("input",{placeholder:"e.g. 418205",inputmode:"numeric",autocomplete:"off",
+      const pin=el("input",{placeholder:"e.g. 4182 0573 9164",inputmode:"numeric",autocomplete:"off",
         autocapitalize:"none",autocorrect:"off",spellcheck:"false",
         style:"letter-spacing:3px;font-size:19px;text-align:center"});
       const btn=el("button",{class:"btn",style:"width:100%;justify-content:center;margin-top:6px"},"View my timetable");
@@ -11413,6 +11460,36 @@ function renderLogin(opts){
         el("p",{class:"muted",style:"margin-top:8px;font-size:12.5px"},
           "Keep it to yourself: anyone with your PIN sees your students' details. "+
           "Tell the office if you think someone else has it and they will issue a new one.")
+      );
+    } else if(!DEMO){
+      /* The live site signs students in with a link to the email on their
+         record. The old student-ID lookup read records with no sign-in,
+         which needed the database open to everyone; it stays for the demo. */
+      const email=el("input",{type:"email",placeholder:"you@student.example.edu",autocomplete:"email",
+        autocapitalize:"none",autocorrect:"off",spellcheck:"false"});
+      let savedAddr=""; try{ savedAddr=window.localStorage.getItem("sh-link-email")||""; }catch(e){}
+      if(savedAddr) email.value=savedAddr;
+      const line=el("p",{class:"muted",style:"margin:10px 0 0;font-size:13px"});
+      const btn=el("button",{class:"btn",style:"width:100%;justify-content:center;margin-top:6px"},"Email me a sign-in link");
+      btn.onclick=async()=>{
+        btn.disabled=true; btn.textContent="Sending…";
+        const r=await sendEmailLink(email.value,"student");
+        btn.disabled=false; btn.textContent="Email me a sign-in link";
+        if(r.ok){ line.textContent="Check "+r.to+" for an email from the hub and open the link on this device. It can take a minute and may land in junk mail."; toast("Sign-in link sent."); }
+        else { line.textContent=r.msg; toast(r.msg,true); }
+      };
+      email.addEventListener("keydown",e=>{if(e.key==="Enter")btn.click();});
+      card.append(
+        el("div",{style:"margin-bottom:6px"},el("label",{},"Your student email"),email,
+          el("p",{class:"muted",style:"margin:5px 0 0;font-size:12.5px"},"Use the address the Research Office has on your record.")),
+        btn,line,
+        el("p",{class:"muted",style:"margin-top:12px"},"See your meeting times, attendance and CoC, and message your supervisors. No password: the link in the email signs you in."),
+        el("p",{style:"margin-top:10px;font-size:13.5px"},"Appealing a Not Confirmed CoC outcome? ",
+          el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderAppealGate("",{sid:""}); }},"Open your appeal form"),
+          el("span",{class:"muted"}," (needs the appeal code from your email).")),
+        el("p",{style:"margin-top:8px;font-size:13.5px"},"Asked to complete your RES906 thesis progress report? ",
+          el("a",{href:"#",onclick:e=>{ e.preventDefault(); renderReviewGate("",{sid:""}); }},"Open your progress report"),
+          el("span",{class:"muted"}," (needs the code from your supervisor's email)."))
       );
     } else {
       const sid=el("input",{placeholder:"e.g. cihe45001",autocapitalize:"none",
@@ -11640,6 +11717,22 @@ async function studentLookup(sid,remember){
     if(remember!==undefined){
       try{ if(remember) window.localStorage.setItem("sh-sid",canonical); else window.localStorage.removeItem("sh-sid"); }catch(e){}
     }
+    if(await openStudentPortal(matches)!=="ok")
+      toast("You aren't enrolled in a current semester. Please contact the Research Office.",true);
+  }catch(e){
+    console.error("student lookup failed",e);
+    if(!document.body.querySelector(".auth-card") && !document.body.querySelector(".card")){
+      renderLogin();
+    }
+    toast("Couldn't load your portal. Please try again.",true);
+  }
+}
+
+/* Draws the portal for a student's records. Returns "ok", or "notlive"
+   when none of the records belongs to a semester that still exists. */
+async function openStudentPortal(matches){
+  {
+    const canonical=matches[0].sid||"";
     /* the appeal offices (for the office's address on an NC outcome) come
        in the same round trip as the semesters */
     const [sems]=await Promise.all([DB.list("semesters"),apLoadCfg()]);
@@ -11650,17 +11743,100 @@ async function studentLookup(sid,remember){
     /* a student record left behind by a semester the office has deleted is
        not shown: it has no semester to show it in */
     const live=matches.filter(m=>sems.some(x=>x.id===m.semesterId));
-    if(!live.length){ toast("You aren't enrolled in a current semester. Please contact the Research Office.",true); return; }
+    if(!live.length) return "notlive";
     document.body.innerHTML="";
     await renderStudentView(canonical,live,sems);
-  }catch(e){
-    console.error("student lookup failed",e);
-    // If the view was partially cleared, restore a usable screen.
-    if(!document.body.querySelector(".auth-card") && !document.body.querySelector(".card")){
-      renderLogin();
-    }
-    toast("Couldn't load your portal. Please try again.",true);
+    return "ok";
   }
+}
+
+/* ---- Password-free sign-in (email link and Google) --------------------- */
+const LINK_KEY="sh-link-email";
+function linkContinueUrl(){ return window.location.origin+window.location.pathname; }
+async function sendEmailLink(addr,who){
+  const a=String(addr||"").trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) return {ok:false,msg:"Type the email address on your record first."};
+  if(DEMO) return {ok:false,msg:"Email links aren't available in demo mode."};
+  let target=a;
+  if(who==="staff"){
+    /* a second address on a staff record signs in through the main one */
+    try{ const key=await DB.getStaffKey(mailKeyOf(a)); if(key&&key.kind==="mail"&&key.email) target=String(key.email).trim(); }
+    catch(e){ console.warn("address key unavailable",e); }
+  }
+  try{
+    await sendSignInLinkToEmail(auth,target,{url:linkContinueUrl(),handleCodeInApp:true});
+    try{ window.localStorage.setItem(LINK_KEY,target); }catch(e){}
+    return {ok:true,to:target};
+  }catch(e){
+    console.warn("email link failed",e);
+    const c=e?.code||"";
+    return {ok:false,msg:/too-many|quota/i.test(c)?"Too many links have been sent. Please try again later."
+      :/unauthorized-continue-uri|unauthorized-domain/i.test(c)?"This site isn't on the Firebase project's list of authorised domains yet."
+      :/operation-not-allowed/i.test(c)?"Email-link sign-in isn't switched on for this project yet."
+      :"Couldn't send the link. Please try again."};
+  }
+}
+/* Runs once at start-up, before the auth listener: if the page was opened
+   from a sign-in link, finish signing in and take the one-time code out of
+   the address bar so it isn't left in history or copied into a message. */
+async function finishEmailLinkSignIn(){
+  if(DEMO) return;
+  const href=window.location.href;
+  if(!isSignInWithEmailLink(auth,href)) return;
+  let addr=""; try{ addr=window.localStorage.getItem(LINK_KEY)||""; }catch(e){}
+  if(!addr) addr=String(window.prompt("Please type the email address this sign-in link was sent to.")||"").trim();
+  if(addr){
+    try{ await signInWithEmailLink(auth,addr,href); try{ window.localStorage.removeItem(LINK_KEY); }catch(e){} }
+    catch(e){
+      console.warn("email link sign-in failed",e);
+      const c=e?.code||"";
+      S.loginMsg={opts:{},text:/expired|invalid-action/i.test(c)?"That sign-in link has expired or was already used. Send yourself a new one."
+        :/invalid-email/i.test(c)?"That address doesn't match the one the link was sent to."
+        :"Couldn't finish signing in with that link. Send yourself a new one."};
+    }
+  }
+  try{ window.history.replaceState(null,"",linkContinueUrl()); }catch(e){}
+}
+async function googleSignIn(){
+  if(DEMO){ toast("Google sign-in isn't available in demo mode.",true); return; }
+  const p=new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"});
+  try{ await signInWithPopup(auth,p); }
+  catch(e){
+    const c=e?.code||"";
+    if(c.includes("account-exists-with-different-credential")){
+      /* The address already has a password login. Keep the Google
+         credential and link it after the next password sign-in. */
+      S.pendingGoogle=GoogleAuthProvider.credentialFromError(e);
+      renderLogin({mode:"supervisor",email:e?.customData?.email||"",
+        notice:"This address already has a hub login. Sign in once with your password and your Google account will be linked, so the Google button works next time."});
+      return;
+    }
+    if(c.includes("popup-closed")||c.includes("cancelled-popup")) return;
+    if(c.includes("unauthorized-domain")){ toast("This site isn't on the Firebase project's list of authorised domains yet.",true); return; }
+    if(c.includes("operation-not-allowed")){ toast("Google sign-in isn't switched on for this project yet.",true); return; }
+    toast(authMsg(e),true);
+  }
+}
+/* A signed-in visitor with no staff profile: open their student portal if
+   a student record carries their verified address. */
+async function studentSignedIn(fbUser){
+  const addr=String(fbUser?.email||"").trim().toLowerCase();
+  if(!addr||!fbUser.emailVerified) return "none";
+  const matches=await DB.findStudentsByEmail(addr);
+  if(!matches.length) return "none";
+  return await openStudentPortal(matches);
+}
+/* Fills emailLc on student records made before this version. Runs quietly
+   after an admin signs in; it only touches records that lack the field. */
+async function backfillEmailLc(){
+  if(DEMO) return;
+  try{
+    const all=await getDocs(collection(db,"students"));
+    const ops=[];
+    all.forEach(d=>{ const v=d.data(); const want=String(v.email||"").trim().toLowerCase();
+      if(want&&v.emailLc!==want) ops.push({type:"update",coll:"students",id:d.id,data:{emailLc:want}}); });
+    if(ops.length){ await DB.batchWrite(ops); console.info("emailLc filled on",ops.length,"student records"); }
+  }catch(e){ console.warn("emailLc backfill skipped",e); }
 }
 
 /* ============================================================
@@ -13334,8 +13510,8 @@ function studentForm(existing,done){
      Principal Supervisor Email | Co-Supervisor Name | Co-supervisor Email
    Tab- or comma-separated, header row required (column order is free — headers
    are matched by meaning). Supervisors are identified by EMAIL, so different
-   spellings of the same name ("Associate Professor John Ayoade" vs
-   "A/Prof John Ayoade") resolve to one supervisor. Supervisors not yet on the
+   spellings of the same name ("Associate Professor Alex Example" vs
+   "A/Prof Alex Example") resolve to one supervisor. Supervisors not yet on the
    staff list are auto-created as profiles (admin adds their login later).
    Re-importing a student ID that already exists in this semester UPDATES that
    student instead of duplicating them. */
@@ -13343,7 +13519,7 @@ function importCSV(done){
   const sem=activeSemester();
   const input=el("input",{type:"file",accept:".csv,.txt,.tsv"});
   const paste=el("textarea",{
-    placeholder:"…or paste rows copied from Excel here (header row first).\nExample:\nStudent Name\tStudent ID\tStudent Email\tPrincipal Supervisor\tPrincipal Supervisor Email\tCo-Supervisor Name\tCo-supervisor Email\nHasibul Haque Hira\tcihe260061\tcihe260061@student.cihe.edu.au\tAssociate Professor John Ayoade\tjohn.ayoade@cihe.edu.au\tDr Madhumita Abhijeet Takalkar\tmadhumita.takalkar@cihe.edu.au",
+    placeholder:"…or paste rows copied from Excel here (header row first).\nExample:\nStudent Name\tStudent ID\tStudent Email\tPrincipal Supervisor\tPrincipal Supervisor Email\tCo-Supervisor Name\tCo-supervisor Email\nJane Citizen\tst100001\tst100001@student.example.edu\tAssociate Professor Alex Example\talex.example@example.edu\tDr Sam Sample\tsam.sample@example.edu",
     style:"min-height:130px;font-size:13px;font-family:ui-monospace,monospace"});
   const areaSel=el("select",{},...AREAS.map(a=>el("option",{value:a},a)));
   const preview=el("div",{class:"muted",style:"margin-top:10px"});
@@ -13545,7 +13721,7 @@ function importPanels(done){
   const sem=activeSemester();
   const input=el("input",{type:"file",accept:".csv,.txt,.tsv"});
   const paste=el("textarea",{
-    placeholder:"…or paste rows copied from Excel here (header row first).\nExample:\nStudent ID\tPanel Name\tChair Panel Member\tMember 2\tMember 3\ncihe260061\tA/Prof John Ayoade Panel\tA/Prof John Ayoade\tDr Madhumita Takalkar\tDr Priya Raman\ncihe260062\tA/Prof John Ayoade Panel\tA/Prof John Ayoade\tDr Madhumita Takalkar\tDr Priya Raman",
+    placeholder:"…or paste rows copied from Excel here (header row first).\nExample:\nStudent ID\tPanel Name\tChair Panel Member\tMember 2\tMember 3\nst100001\tA/Prof Alex Example Panel\tA/Prof Alex Example\tDr Sam Sample\tDr Chris Placeholder\nst100002\tA/Prof Alex Example Panel\tA/Prof Alex Example\tDr Sam Sample\tDr Chris Placeholder",
     style:"min-height:130px;font-size:13px;font-family:ui-monospace,monospace"});
   const areaSel=el("select",{},...AREAS.map(a=>el("option",{value:a},a)));
   const modeSel=el("select",{},
@@ -14042,7 +14218,7 @@ async function viewSchedule(v){
       if(i.sub) b.append(el("div",{class:"slot-sub muted ui"},i.sub));
       if(i.was) b.append(el("div",{class:"slot-sub muted ui",style:"font-size:11.5px"},"moved from "+i.was));
       if(i.link) b.append(el("div",{style:"margin-top:4px"},
-        el("a",{class:"linkpill",href:i.link,target:"_blank",rel:"noopener"},"Join")));
+        el("a",{class:"linkpill",href:linkHref(i.link),target:"_blank",rel:"noopener"},"Join")));
       col.append(b);
     });
     wrap.append(col);
@@ -14086,7 +14262,7 @@ function changedWeeksPanel(changes,sem,cw,selWeek,goWeek){
           : "instead of "+slotText(baseSlot(x.c))),
       (x.log&&x.log.held===false)?el("span",{class:"pill missed",style:"font-size:11px"},"not held"):"",
       (x.et.link&&x.et.link!==x.c.meetingLink)
-        ? el("a",{class:"linkpill",href:x.et.link,target:"_blank",rel:"noopener"},"Link for this week"):"",
+        ? el("a",{class:"linkpill",href:linkHref(x.et.link),target:"_blank",rel:"noopener"},"Link for this week"):"",
       (x.w===cw)?el("span",{class:"pill held",style:"font-size:11px"},"this week"):"",
       el("button",{class:"btn xs ghost",onclick:()=>goWeek(x.w)},"Show week "+x.w));
   };
@@ -14292,7 +14468,7 @@ async function viewConsultations(v){
     // --- detail: channel link + attendance bar ---
     const detail=el("div",{class:"cdetail"});
     detail.append(c?.meetingLink
-      ? el("a",{class:"linkpill",href:c.meetingLink,target:"_blank",rel:"noopener"},"Open Teams channel")
+      ? el("a",{class:"linkpill",href:linkHref(c.meetingLink),target:"_blank",rel:"noopener"},"Open Teams channel")
       : el("span",{class:"muted ui",style:"font-size:12.5px"},c?"No channel link set":"\u2014"));
     if(changedWeeks) detail.append(el("span",{class:"pill blue",style:"font-size:11px;margin-left:8px"},
       changedWeeks+" week"+(changedWeeks===1?"":"s")+" changed"));
@@ -14807,7 +14983,7 @@ async function viewMeetingLog(v){
           el("div",{style:"font-size:20px;font-weight:700"},scheduled?`${c.day} ${c.start}–${c.end}`:"Any day, Mon\u2013Sun"),
           el("div",{class:"muted ui",style:"margin-top:2px"},(c.mode||"")+(c.coName?" · Co-supervisor: "+c.coName:" · No co-supervisor"))),
         el("div",{class:"row"},
-          c.meetingLink?el("a",{class:"linkpill",href:c.meetingLink,target:"_blank",rel:"noopener"},"Teams channel"):el("span",{class:"muted"},"No channel link set"),
+          c.meetingLink?el("a",{class:"linkpill",href:linkHref(c.meetingLink),target:"_blank",rel:"noopener"},"Teams channel"):el("span",{class:"muted"},"No channel link set"),
           canSetTime?el("button",{class:scheduled?"btn ghost sm":"btn sm",
             onclick:()=>consultForm(s,c.virtual?null:c,()=>renderStudentAfterReload(studentId))},
             scheduled?"Edit time / link":"Set consultation time"):"")));
@@ -14903,7 +15079,7 @@ async function viewMeetingLog(v){
     if(_rng) meta.append(el("span",{class:"muted"},"\u00B7 "+_rng));
     if(et.mode) meta.append(el("span",{},"· "+et.mode));
     if(et.overridden) meta.append(el("span",{class:"pill blue",style:"font-size:11.5px"},"Changed this week"));
-    if(et.link) meta.append(el("a",{class:"linkpill",href:et.link,target:"_blank",rel:"noopener"},"Link"));
+    if(et.link) meta.append(el("a",{class:"linkpill",href:linkHref(et.link),target:"_blank",rel:"noopener"},"Link"));
     if(canEdit && !c.virtual) meta.append(el("button",{class:"btn ghost xs",onclick:()=>weekOverrideForm(c,w,()=>renderStudentAfterReload(studentId))},
       et.overridden?"Edit this week":"Change time"));
     body.append(meta);
@@ -16960,7 +17136,7 @@ function pinRuleHelp(){
 
 function staffPinForm(u,allUsers,done){
   const cur=String(u.pin||"").trim();
-  const pin=el("input",{value:cur,placeholder:"e.g. 418205",inputmode:"numeric",
+  const pin=el("input",{value:cur,placeholder:"e.g. 4182 0573 9164",inputmode:"numeric",
     style:"letter-spacing:2px;font-size:17px"});
   const note=el("p",{class:"muted",style:"margin:0;font-size:13px"});
   const taken=()=>(allUsers||[]).filter(x=>x.id!==u.id).map(x=>x.pin).filter(Boolean);
@@ -16969,7 +17145,7 @@ function staffPinForm(u,allUsers,done){
     const clash=(allUsers||[]).find(x=>x.id!==u.id&&normPin(x.pin)===v&&v);
     note.textContent=!v ? "Leaving this empty removes their PIN — the code they have now stops working."
       : clash ? "That PIN already belongs to "+(clash.name||clash.email||"another staff member")+". Pick another."
-      : v.length<4 ? "Use at least 4 characters — 6 digits is the default."
+      : v.length<10 ? "Use at least 10 characters — 12 digits is the default."
       : "Ready. Read it out or email it to them; it opens their own panels and students, read-only.";
   };
   pin.oninput=sync; sync();
@@ -17001,7 +17177,7 @@ function staffPinForm(u,allUsers,done){
         "A wrong PIN can only be tried five times before the box locks for ten minutes.")),
     async()=>{
       const v=pin.value.trim();
-      if(v&&normPin(v).length<4){ toast("Use at least 4 characters.",true); return false; }
+      if(v&&normPin(v).length<10){ toast("Use at least 10 characters.",true); return false; }
       if(v&&(allUsers||[]).some(x=>x.id!==u.id&&normPin(x.pin)===normPin(v))){
         toast("That PIN already belongs to someone else.",true); return false; }
       await DB.updateUser(u.id,{pin:v,pinSetAt:v?Date.now():0});
@@ -17832,7 +18008,7 @@ function staffForm(existing,done){
       if(alt&&alt.toLowerCase()===(existing?.email||email.value||"").trim().toLowerCase()){
         toast("The second email is the same as the first — leave it blank instead.",true); return false; }
       const pinVal=pin.value.trim();
-      if(pinVal&&normPin(pinVal).length<4){ toast("A PIN needs at least 4 characters — or leave it blank.",true); return false; }
+      if(pinVal&&normPin(pinVal).length<10){ toast("A PIN needs at least 10 characters — or leave it blank.",true); return false; }
       /* A PIN is a key to one person's page. Two people sharing one means
          the second to be published overwrites the first, and whoever types
          it then sees the OTHER person's students. The PIN button always
@@ -18675,7 +18851,8 @@ async function renderStudentView(sid,enrolments,sems){
       helpButton("students","btn ghost sm",{short:true}),
       themeButton("btn ghost sm"),
       el("button",{class:"btn ghost sm",title:"Leave the portal",
-        onclick:()=>{ S.studentSid=null; S.studentName=""; renderLogin(); }},
+        onclick:()=>{ S.studentSid=null; S.studentName="";
+          if(DEMO) renderLogin(); else signOut(auth).catch(()=>renderLogin()); }},
         spIcon("out",16),el("span",{class:"hide-xs"},"Sign out"))));
   const main=el("main",{class:"sp-main"});
   const root=el("div",{class:"sp"},top,main);
@@ -19130,7 +19307,7 @@ async function renderStudentView(sid,enrolments,sems){
             if(o.cancelled) tags.append(el("span",{class:"pill none"},"Not held"));
             else if(o.et.overridden) tags.append(el("span",{class:"pill pending"},"Changed"));
             if(!o.cancelled&&o.et.link&&o.et.link!==c.meetingLink)
-              tags.append(el("a",{class:"linkpill",href:o.et.link,target:"_blank",rel:"noopener"},"Join"));
+              tags.append(el("a",{class:"linkpill",href:linkHref(o.et.link),target:"_blank",rel:"noopener"},"Join"));
             list.append(el("div",{class:"sp-row"+(o===firstLive?" next":"")+(o.cancelled?" cxl":"")},
               el("div",{class:"sp-wk"},"W"+o.w),
               el("div",{style:"min-width:0"},
@@ -19151,7 +19328,7 @@ async function renderStudentView(sid,enrolments,sems){
           changed.forEach(o=>list.append(el("div",{class:"sp-row"},
             el("div",{class:"sp-wk"},"W"+o.w),
             el("div",{class:"sp-time"},o.et.day+" "+clockRange(o.et.start,o.et.end)+(o.et.mode?" \u00B7 "+o.et.mode:"")),
-            o.et.link?el("a",{class:"linkpill",href:o.et.link,target:"_blank",rel:"noopener"},"Join"):el("span",{}))));
+            o.et.link?el("a",{class:"linkpill",href:linkHref(o.et.link),target:"_blank",rel:"noopener"},"Join"):el("span",{}))));
           cc.append(list);
         }
       }
@@ -19743,7 +19920,7 @@ function renderStaffPinView(who,blocks,opts={}){
           el("div",{class:"sp-small"},nx.p.when),
           el("div",{class:"sp-tags"},el("span",{class:"sp-count "+cd.cls},spIcon("clock",14),cd.txt),
             nx.p.draft?el("span",{class:"pill pending"},"Draft — may still change"):"")),
-        nx.p.link?el("a",{class:"btn sm",href:nx.p.link,target:"_blank",rel:"noopener",style:"text-decoration:none"},
+        nx.p.link?el("a",{class:"btn sm",href:linkHref(nx.p.link),target:"_blank",rel:"noopener",style:"text-decoration:none"},
           spIcon("video",16),"Join"):""));
     }
     if(reportsDue&&!nx) card.append(el("p",{class:"sp-note"},
@@ -19851,7 +20028,7 @@ function renderStaffPinView(who,blocks,opts={}){
       el("div",{class:"k"},"Assessors"),el("div",{},p.assessors)));
     if(p.report||p.reportRule){
       if(p.report) c.append(el("div",{class:"row",style:"margin-top:14px"},
-        el("a",{class:"btn ghost sm",href:p.report,target:"_blank",rel:"noopener",style:"text-decoration:none"},
+        el("a",{class:"btn ghost sm",href:linkHref(p.report),target:"_blank",rel:"noopener",style:"text-decoration:none"},
           spIcon("folder",16),DOCS_OPEN)));
       if(p.report||p.reportRule) c.append(el("p",{class:"sp-note",style:"margin-top:10px"},
         (p.report?"The folder holds "+DOCS_CONTENTS+". ":"")+
@@ -19948,7 +20125,7 @@ function renderStaffPinView(who,blocks,opts={}){
           el("span",{class:"pill blue",style:"margin-right:6px"},"W"+ch.w),el("span",{class:"sp-time",style:"font-weight:500"},ch.text)))));
       }
       if(s.con.link) b.append(el("div",{style:"margin-top:12px"},
-        el("a",{class:"btn ghost sm",href:s.con.link,target:"_blank",rel:"noopener",style:"text-decoration:none"},spIcon("video",16),"Join the consultation")));
+        el("a",{class:"btn ghost sm",href:linkHref(s.con.link),target:"_blank",rel:"noopener",style:"text-decoration:none"},spIcon("video",16),"Join the consultation")));
     }
     grid.append(a,b);
     c.append(grid);
@@ -20131,7 +20308,7 @@ function cocUrlParts(t){
   if(last<s.length) out.push({t:s.slice(last)});
   return out;
 }
-const cocLinkify=t=>cocUrlParts(t).map(x=>x.url?el("a",{href:x.url,target:"_blank",rel:"noopener"},x.url):x.t);
+const cocLinkify=t=>cocUrlParts(t).map(x=>x.url?el("a",{href:linkHref(x.url),target:"_blank",rel:"noopener"},x.url):x.t);
 function cocBand(t){
   if(t==null) return "";
   return t>=17?"Excellent":t>=13?"Good":t>=10?"Satisfactory":"Not yet satisfactory";
@@ -26105,7 +26282,7 @@ function apEvTable(list){
   const tb=el("tbody",{});
   (list||[]).forEach(x=>tb.append(el("tr",{},
     el("td",{},el("b",{},x.id)),
-    el("td",{},apLinkOk(x.url)?el("a",{href:x.url,target:"_blank",rel:"noopener"},x.label||x.url):el("span",{},x.label||"",x.url?el("span",{class:"pill missed",style:"margin-left:6px"},"bad link"):""),
+    el("td",{},apLinkOk(x.url)?el("a",{href:linkHref(x.url),target:"_blank",rel:"noopener"},x.label||x.url):el("span",{},x.label||"",x.url?el("span",{class:"pill missed",style:"margin-left:6px"},"bad link"):""),
       apProvider(x.url)?el("span",{class:"muted",style:"font-size:12px;margin-left:6px"},apProvider(x.url)):"",
       x.by?el("div",{class:"muted",style:"font-size:12px"},"added by "+x.by+(x.at?" · "+cocDay(x.at):"")):""),
     el("td",{},x.ground||"—"),el("td",{},x.what||"—"))));
@@ -26993,7 +27170,7 @@ function apAskDialog(ctx){
       el("div",{class:"muted",style:"font-size:12.5px"},"The student gave no links — say what you need below."),
     ...links.map(l=>el("label",{class:"coc-chk",style:"align-items:flex-start;display:flex;margin:0 0 4px"},l.cb,
       el("span",{style:"font-size:13.5px"},el("b",{},l.id),l.label?" — "+l.label:""," ",
-        apLinkOk(l.url)?el("a",{href:l.url,target:"_blank",rel:"noopener",style:"font-size:12.5px"},"open ↗"):el("span",{class:"pill missed"},"bad link")))));
+        apLinkOk(l.url)?el("a",{href:linkHref(l.url),target:"_blank",rel:"noopener",style:"font-size:12.5px"},"open ↗"):el("span",{class:"pill missed"},"bad link")))));
   const txt=el("textarea",{rows:"4",placeholder:"e.g. Section 3B is blank. Link E2 asks for a sign-in — share it so anyone with the link can view."});
   const mail=el("input",{type:"checkbox",style:"width:auto;margin:0"}); mail.checked=true;
   modal("Return the appeal to "+who,el("div",{},
@@ -28559,7 +28736,7 @@ function helpButton(who,cls,opts={}){
   const paint=()=>{
     const c=helpCfg(); slot.replaceChildren();
     if(!c[who]||!helpOk(c.url)) return;
-    slot.append(el("a",{class:(cls||"btn ghost sm")+" help-btn",href:c.url,target:"_blank",rel:"noopener",
+    slot.append(el("a",{class:(cls||"btn ghost sm")+" help-btn",href:linkHref(c.url),target:"_blank",rel:"noopener",
       title:(c.label||"Help")+" — opens in Microsoft 365 Copilot; sign in with your CIHE Microsoft account",onclick:helpOpen},
       el("span",{class:"hi",html:HELP_ICON}),el("span",{class:opts.short?"hide-sm":""},opts.text||c.label||"Help")));
   };
@@ -28571,7 +28748,7 @@ function helpLine(who,lead){
   const slot=el("span",{class:"help-line"});
   const paint=()=>{ const c=helpCfg(); slot.replaceChildren();
     if(!(who==="any"?(c.students||c.staff||c.admin):c[who])||!helpOk(c.url)) return;
-    slot.append(lead||"Questions? ",el("a",{href:c.url,target:"_blank",rel:"noopener",onclick:helpOpen},"Ask "+(c.label||"MRes Student Help")),
+    slot.append(lead||"Questions? ",el("a",{href:linkHref(c.url),target:"_blank",rel:"noopener",onclick:helpOpen},"Ask "+(c.label||"MRes Student Help")),
       el("span",{class:"muted"}," (CIHE Microsoft sign-in)")); };
   paint(); helpLoad().then(paint);
   return slot;
@@ -30216,7 +30393,9 @@ function renderReviewStudent(rv0){
     el("div",{style:"min-width:0"},el("div",{class:"ttl"},"MRes Thesis Progress Report"),el("div",{class:"sub"},"MRes Supervision Hub")),
     el("div",{class:"acts"},saveLine,themeButton("btn ghost sm"),
       el("button",{class:"btn ghost sm",onclick:async()=>{ await saveNow(); clearInterval(follow); const back=S.prFromPortal; S.prFromPortal=null;
-        if(back) studentLookup(back); else { S.studentSid=null; renderLogin({mode:"student"}); } }},S.prFromPortal?"← My portal":"Leave")));
+        if(back&&DEMO) studentLookup(back);
+        else if(back&&auth&&auth.currentUser) studentSignedIn(auth.currentUser).then(r=>{ if(r!=="ok") renderLogin({mode:"student"}); },()=>renderLogin({mode:"student"}));
+        else { S.studentSid=null; renderLogin({mode:"student"}); } }},S.prFromPortal?"← My portal":"Leave")));
   const main=el("main",{class:"sp-main ap-main"});
   document.body.append(el("div",{class:"sp"},top,main),toastNode());
   let timer=0, follow=0, dirty=false;
@@ -30236,7 +30415,7 @@ function renderReviewStudent(rv0){
     return el("div",{class:"sp-card tx-card pr-meet"},el("div",{class:"tx-cardh"},el("h3",{},"Your progress meeting"),
         mt.heldOn?el("span",{class:"pill approved"},"Held "+txLong(mt.heldOn)):mt.plannedAt?el("span",{class:"pill blue"},"Booked"):el("span",{class:"pill none"},"Not booked yet")),
       cocKV(["When",mt.plannedAt?prWhen(mt.plannedAt):"Your principal supervisor will book a time with you"],
-        ...(mt.link?[["Link",el("a",{href:mt.link,target:"_blank",rel:"noopener"},"Join the meeting")]]:[])),
+        ...(mt.link?[["Link",el("a",{href:linkHref(mt.link),target:"_blank",rel:"noopener"},"Join the meeting")]]:[])),
       el("p",{class:"muted",style:"margin:10px 0 0;font-size:13px"},"At the meeting you and your supervisors complete Section 3 together — your supervisor types it on a shared screen. Keep this page open at the end of the meeting: you sign Section 4 here once Section 3 is locked."));
   }
   function prepCard(){
@@ -30777,7 +30956,7 @@ function exSheet(host,pt0,opts={}){
 
     /* the thesis */
     host.append(el("div",{class:"sp-card tx-card"},el("div",{class:"tx-sech"},"The thesis"),
-      pre.thesisLink?el("div",{class:"row"},el("a",{class:"btn",href:pre.thesisLink,target:"_blank",rel:"noopener"},"Open the thesis ↗"),
+      pre.thesisLink?el("div",{class:"row"},el("a",{class:"btn",href:linkHref(pre.thesisLink),target:"_blank",rel:"noopener"},"Open the thesis ↗"),
         el("span",{class:"muted",style:"font-size:12.5px"},"Opens the file the Research Office shared with you."+(pre.receivedOn?" Received "+txLong(pre.receivedOn)+".":""))):
         el("p",{class:"muted",style:"margin:0"},appointed()?"The Research Office will send you the thesis separately.":"The thesis opens once the appointment is confirmed.")));
     if(!appointed()) return;
@@ -32189,17 +32368,36 @@ function confirmDelete(coll,id,name,done,custom){
 initTheme();
 if(DEMO){
   renderLogin();
-} else {
+} else finishEmailLinkSignIn().finally(()=>{
   onAuthStateChanged(auth, async (fbUser)=>{
-    if(!fbUser){ renderLogin(); return; }
+    if(!fbUser){
+      const m=S.loginMsg; S.loginMsg=null;
+      renderLogin((m&&m.opts)||{});
+      if(m&&m.text) toast(m.text,true);
+      return;
+    }
     /* Anything failing here (offline, a rules change, a slow network that
        times out) used to leave the page on "Loading…" for good, with the
        only clue in the console. Show the sign-in screen and say why. */
     try{
       const u=await DB.getUser(fbUser.uid);
-      if(!u){ toast("No staff profile found for this login.",true); await signOut(auth); renderLogin(); return; }
+      if(!u){
+        /* not staff: a student signed in with an email link (or Google) */
+        const st=await studentSignedIn(fbUser);
+        if(st==="ok") return;
+        S.loginMsg={opts:{mode:"student"},text:st==="notlive"
+          ? "You aren't enrolled in a current semester. Please contact the Research Office."
+          : "No staff or student record uses "+(fbUser.email||"this login")+". Check that you used the address on your record."};
+        await signOut(auth); return;
+      }
       S.user={email:fbUser.email}; S.uid=fbUser.uid; S.role=roleOf(u); S.userName=u.name;
+      if(S.pendingGoogle){
+        const cr=S.pendingGoogle; S.pendingGoogle=null;
+        linkWithCredential(fbUser,cr).then(()=>toast("Google sign-in linked. The Google button works from now on."),
+          e=>console.warn("Google link failed",e));
+      }
       await afterLogin();
+      if(S.role==="admin") backfillEmailLc();
     }catch(err){
       console.error("sign-in load failed",err);
       document.body.innerHTML="";
@@ -32213,7 +32411,7 @@ if(DEMO){
           el("button",{class:"btn ghost",onclick:()=>signOut(auth)},"Sign out")))),toastNode());
     }
   });
-}
+});
 (()=>{ try{ const l=document.createElement("link"); l.rel="icon"; l.type="image/png"; l.href=COC_LOGO_SRC; document.head.append(l); }catch(e){} })();
 window.addEventListener("error",e=>console.error(e));
 </script>
